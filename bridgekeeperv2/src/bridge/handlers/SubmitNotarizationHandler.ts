@@ -29,7 +29,7 @@ function reverseBytes(hex: string): string {
 }
 
 /** Split a 65-byte hex signature into { v, r, s }. */
-function splitSignature(sig: string): { v: number; r: string; s: string } {
+export function splitSignature(sig: string): { v: number; r: string; s: string } {
     const clean = removeHexPrefix(sig);
     return {
         v: parseInt(clean.slice(0, 2), 16),
@@ -44,14 +44,27 @@ function verusAddressToEth(addr: string): string {
 }
 
 /**
- * ABI-encode signature data for the contract, matching the original
- * `encodeSignatures` from utils.js.
+ * ABI-encode signature data for the contract.
  *
- * Encodes: { _vs: uint8[], _rs: bytes32[], _ss: bytes32[], blockheights: uint32[], notaryAddress: address[] }
- * Then strips the first 32-byte offset (64 hex chars + 0x prefix = slice(66))
- * so `abi.decode` in the contract receives the correct input.
+ * Encodes five parameters: _vs uint8[], _rs bytes32[], _ss bytes32[],
+ * blockheights uint32[], notaryAddress address[].
+ *
+ * The legacy implementation (utils.js) encodes these as a *single dynamic
+ * struct* with web3's `abi.encodeParameter({data: {...}})`. ABI-encoding one
+ * dynamic parameter emits a leading offset word pointing at the struct body,
+ * which the contract's `abi.decode` does not expect — so the legacy strips
+ * that word before sending.
+ *
+ * ethers' AbiCoder.encode takes a *list of parameters* and emits no such
+ * wrapper: the head is already the five array offsets. There is nothing to
+ * strip, and stripping anyway removes the first array's offset and leaves the
+ * remaining four pointing 32 bytes past their data.
+ *
+ * Confirmed against a setLatestData transaction the deployed contract
+ * accepted: its blob's head is 0xa0 0x160 0x220 0x2e0 0x3a0 — five words,
+ * no wrapper. See tests/golden/fixtures/real-notarization-sepolia.json.
  */
-function encodeSignatures(
+export function encodeSignatures(
     signatures: Record<string, { signatures: string[]; blockheight: number }>,
 ): string {
     const sigKeys = Object.keys(signatures);
@@ -71,13 +84,10 @@ function encodeSignatures(
     }
 
     const abiCoder = ethers.AbiCoder.defaultAbiCoder();
-    const data = abiCoder.encode(
+    return abiCoder.encode(
         ['uint8[]', 'bytes32[]', 'bytes32[]', 'uint32[]', 'address[]'],
         [vs, rs, ss, blockheights, notaryAddresses],
     );
-
-    // Remove first 32 bytes offset (same as original: "0x" + data.slice(66))
-    return '0x' + data.slice(66);
 }
 
 export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown> {
