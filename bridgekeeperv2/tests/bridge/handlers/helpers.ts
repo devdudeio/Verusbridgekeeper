@@ -3,7 +3,7 @@
  */
 
 import { vi } from 'vitest';
-import type { IHandlerDependencies } from '../../src/bridge/handlers/types';
+import type { IHandlerDependencies } from '../../../src/bridge/handlers/types';
 
 /**
  * Create a set of fully-mocked handler dependencies.
