@@ -10,15 +10,7 @@ import { Ticker } from '../types/common';
 import { IConfFile } from './types';
 import { getConfFilePath, getVerusConfPath } from './paths';
 import { CHAIN_CONFIG } from './constants';
-
-/** Lazy-loaded ini module (ESM-only since v5) */
-let _ini: typeof import('ini') | null = null;
-async function getIni(): Promise<typeof import('ini')> {
-    if (!_ini) {
-        _ini = await import('ini');
-    }
-    return _ini;
-}
+import * as ini from 'ini';
 
 export class ConfigManager {
     private _ticker: Ticker;
@@ -109,7 +101,6 @@ export class ConfigManager {
 
     /** Parse a veth.conf-style ini file into typed config */
     private async parseConfFile(data: string): Promise<IConfFile> {
-        const ini = await getIni();
         const config = ini.parse(data);
 
         return {
@@ -175,7 +166,6 @@ export class ConfigManager {
             throw new Error('No data in Verus conf file');
         }
 
-        const ini = await getIni();
         const config = ini.parse(data);
         return {
             rpcuser: config.rpcuser,
