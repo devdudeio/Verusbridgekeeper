@@ -9,6 +9,7 @@
     "start:prod": "node dist/cli.js start",
     "build": "tsc",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "verify": "npm run typecheck && npm run lint && npm test",
     "tools": "ts-node src/cli.ts tools",
     "lint": "eslint src/ tests/",
     "lint:fix": "eslint src/ tests/ --fix",
