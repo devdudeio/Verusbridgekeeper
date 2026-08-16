@@ -93,7 +93,12 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         if (latestBlock == null) {
             const block = await this.deps.provider.getBlock('latest');
             if (!block) {
-                return { version: 1, laststableheight: 0, lastconfirmedheight: 0, bestcurrencystate: null, proofroots: [] };
+                return {
+                    bestindex: -1,
+                    validindexes: [],
+                    latestproofroot: null,
+                    laststableproofroot: null,
+                };
             }
             latestBlock = block.number;
             this.deps.cache.api.set('lastBestProofBlock', latestBlock, 20_000);
@@ -132,13 +137,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
 
         const laststableproofroot = await this.getProofRoot(stableHeight, ticker);
 
-        return {
-            version: 1,
-            laststableheight: stableHeight,
-            lastconfirmedheight: stableHeight,
-            bestcurrencystate: null,
-            proofroots: [{ bestindex, validindexes, latestproofroot, laststableproofroot }],
-        };
+        return { bestindex, validindexes, latestproofroot, laststableproofroot };
     }
 
     /** Build a proof root for a specific block height */

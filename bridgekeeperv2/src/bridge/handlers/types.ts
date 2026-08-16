@@ -95,13 +95,18 @@ export interface IContractTransfer {
     secondreserveid: string;
 }
 
-/** Result from getbestproofroot handler */
+/**
+ * Result from the getbestproofroot handler.
+ *
+ * The shape is dictated by what the Verus daemon reads, which is what the
+ * legacy keeper returns: bestindex and validindexes are top-level siblings of
+ * the two proof roots, not nested inside a `proofroots` array.
+ */
 export interface IGetBestProofRootResult {
-    version: number;
-    laststableheight: number;
-    lastconfirmedheight: number;
-    bestcurrencystate: unknown;
-    proofroots: unknown[];
+    bestindex: number;
+    validindexes: number[];
+    latestproofroot: Record<string, unknown> | null;
+    laststableproofroot: Record<string, unknown> | null;
 }
 
 /** Result from submitimports handler */
