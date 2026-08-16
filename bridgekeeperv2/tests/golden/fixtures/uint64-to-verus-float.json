@@ -1,0 +1,13 @@
+{
+  "description": "Legacy util.uint64ToVerusFloat(sats) -> string. Source: utils.js:52 (executed).",
+  "vectors": {
+    "0": "0.00000000",
+    "1": "0.00000001",
+    "99999999": "0.99999999",
+    "100000000": "1.00000000",
+    "150000000": "1.50000000",
+    "12345678901234": "123456.78901234",
+    "-150000000": "--1.50000000"
+  },
+  "note": "The -150000000 result is a legacy defect (double minus). Documented, not to be reproduced."
+}
