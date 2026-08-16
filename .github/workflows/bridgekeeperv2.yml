@@ -1,0 +1,46 @@
+name: bridgekeeperv2
+
+on:
+  push:
+    paths:
+      - 'bridgekeeperv2/**'
+      - '.github/workflows/bridgekeeperv2.yml'
+  pull_request:
+    paths:
+      - 'bridgekeeperv2/**'
+      - '.github/workflows/bridgekeeperv2.yml'
+
+defaults:
+  run:
+    working-directory: bridgekeeperv2
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # npm records the git dependencies as ssh:// in the lockfile regardless
+      # of the scheme declared in package.json. A CI runner has no ssh key, so
+      # rewrite those to https before installing.
+      - name: Use https for GitHub git dependencies
+        run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck (src + tests)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Audit
+        run: npm audit --audit-level=high
