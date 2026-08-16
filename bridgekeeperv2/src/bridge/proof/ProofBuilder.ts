@@ -27,7 +27,7 @@ export class ProofBuilder {
     }
 
     /** Build a block header proof */
-    async buildBlockProof(blockNumber: number): Promise<unknown> {
+    async buildBlockProof(_blockNumber: number): Promise<unknown> {
         // TODO: Implement block header proof serialization
         throw new Error('buildBlockProof not yet implemented');
     }

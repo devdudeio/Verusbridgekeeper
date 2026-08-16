@@ -12,14 +12,8 @@
 
 import { IRpcHandler } from '../../server/types';
 import { ISubmitImportsResult, IHandlerDependencies } from './types';
-import { removeHexPrefix, addHexPrefix } from '../../utils/hex';
 import { fromBase58Check } from 'verus-typescript-primitives';
 import { SUBMIT_IMPORT_MAX_GAS } from '../../config/constants';
-
-/** Destination type mask. */
-const R_ADDRESS_TYPE = 2;
-const I_ADDRESS_TYPE = 4;
-const ETH_ADDRESS_TYPE = 9;
 
 /** Convert a Verus base58 address to 0x-prefixed ETH hex. */
 function addressToHex(addr: string): string {

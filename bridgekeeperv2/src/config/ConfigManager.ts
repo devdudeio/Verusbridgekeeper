@@ -9,7 +9,6 @@ import { randomBytes } from 'crypto';
 import { Ticker } from '../types/common';
 import { IConfFile } from './types';
 import { getConfFilePath, getVerusConfPath } from './paths';
-import { CHAIN_CONFIG } from './constants';
 import * as ini from 'ini';
 
 export class ConfigManager {

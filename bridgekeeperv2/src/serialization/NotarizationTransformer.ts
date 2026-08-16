@@ -23,15 +23,6 @@ function reverseBytes(hex: string): string {
     return m ? m.reverse().join('') : hex;
 }
 
-/** Convert uint64 sats to "X.XXXXXXXX". */
-function satsToFloat(sats: bigint): string {
-    const S = 100000000n;
-    const whole = sats / S;
-    let frac = (sats < 0n ? -(sats % S) : sats % S).toString();
-    while (frac.length < 8) frac = '0' + frac;
-    return `${sats < 0n ? '-' : ''}${whole}.${frac}`;
-}
-
 export class NotarizationTransformer {
     /**
      * Transform a contract ABI tuple into Verus daemon JSON format.

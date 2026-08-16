@@ -5,7 +5,6 @@
  * Replaces the event watching logic in ethInteractor.js.
  */
 
-import { ethers } from 'ethers';
 import { EthereumProvider } from './EthereumProvider';
 import { ContractManager } from './ContractManager';
 import { INotarizationEvent } from './types';

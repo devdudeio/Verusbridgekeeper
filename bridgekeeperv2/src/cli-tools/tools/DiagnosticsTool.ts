@@ -9,7 +9,7 @@
  */
 
 import { ethers } from 'ethers';
-import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider } from '../types';
 import { ContractType } from '../../config/constants';
 
 /* ----- VDXF keys ----- */
@@ -35,10 +35,6 @@ const NUM_SUB_CONTRACTS = 11;
 
 function rmul(x: bigint, y: bigint): bigint {
     return (x * y) / RAY;
-}
-
-function rdivup(x: bigint, y: bigint): bigint {
-    return (x * RAY + y - 1n) / y;
 }
 
 function uint64ToVerusFloat(value: bigint): string {

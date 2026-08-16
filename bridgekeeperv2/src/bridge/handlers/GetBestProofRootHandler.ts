@@ -15,7 +15,6 @@
  * Results are throttled with a 20 s cooldown on the block-number cache.
  */
 
-import { ethers } from 'ethers';
 import { IRpcHandler } from '../../server/types';
 import { IGetBestProofRootResult, IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';

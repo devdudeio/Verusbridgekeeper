@@ -37,15 +37,6 @@ function reverseBytes(hex: string): string {
     return m ? m.reverse().join('') : hex;
 }
 
-/** Convert uint64 sats → "X.XXXXXXXX". */
-function uint64ToVerusFloat(sats: bigint): string {
-    const SATS = 100000000n;
-    const whole = sats / SATS;
-    let frac = (sats % SATS).toString();
-    while (frac.length < 8) frac = '0' + frac;
-    return `${whole}.${frac}`;
-}
-
 /** Convert a "X.XXXXXXXX" verus float → satoshi bigint. */
 function verusFloatToSats(vf: string | number): bigint {
     const s = String(vf);

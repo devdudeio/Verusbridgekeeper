@@ -54,7 +54,7 @@ export class ClaimFeesTool implements ICliTool {
             return;
         }
 
-        const { provider, wallet, delegator } = await createToolProvider(ctx);
+        const { provider, delegator } = await createToolProvider(ctx);
 
         try {
             // 1. Read fee pools

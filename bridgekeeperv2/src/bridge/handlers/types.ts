@@ -2,7 +2,6 @@
  * Bridge handler type definitions.
  */
 
-import { IRpcHandler } from '../../server/types';
 
 /** Result from getinfo handler */
 export interface IGetInfoResult {

@@ -17,9 +17,7 @@ import {
     IContractExportSet,
     IContractTransfer,
 } from './types';
-import { ApiCacheKey } from '../../cache/types';
 import {
-    CHAIN_CONFIG,
     FLAG_IMPORT_TO_SOURCE,
     TRANSFER_TYPE_ETH,
     getChainConfig,
@@ -409,7 +407,7 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
         const prevHash = Buffer.from(removeHexPrefix(previousExportHash), 'hex');
 
         // Concatenate CCE + prevHash
-        let payload = Buffer.concat([serializedCce, prevHash]);
+        const payload = Buffer.concat([serializedCce, prevHash]);
 
         // Wrap in VDXF envelope: key(20) + version(1) + compactSize(len) + payload
         const exportKey = Buffer.from(chainConfig.vdxfDataKey, 'hex');

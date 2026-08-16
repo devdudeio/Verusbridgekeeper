@@ -102,7 +102,7 @@ export class BurnDaiTool implements ICliTool {
         }
 
         // --- Transaction path: requires private key ---
-        const { provider: txProvider, wallet, delegator: txDelegator } = await createToolProvider(ctx);
+        const { provider: txProvider, delegator: txDelegator } = await createToolProvider(ctx);
 
         try {
             // Re-read fees for the transaction (provider changed)

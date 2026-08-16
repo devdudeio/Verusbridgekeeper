@@ -2,7 +2,7 @@
  * Proof-related type definitions.
  */
 
-import { IEthProofRoot, IEthStorageProof, IEthProof } from '../../types/ethereum';
+import { IEthProofRoot } from '../../types/ethereum';
 
 /** Parameters for building an ETH storage proof */
 export interface IProofBuildParams {

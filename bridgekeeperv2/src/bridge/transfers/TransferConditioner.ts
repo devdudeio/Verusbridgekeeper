@@ -68,15 +68,9 @@ export class TransferConditioner {
             amount = typeof cv.amount === 'string' ? verusFloatToSats(cv.amount) : BigInt(cv.amount);
         }
 
-        // --- Fees ---
-        let fees = 0n;
-        if (typeof t.fees === 'string') fees = verusFloatToSats(t.fees as string);
-        else if (typeof t.fees === 'bigint') fees = t.fees;
-        else if (typeof t.fees === 'number') fees = BigInt(t.fees);
-
         // --- Destination ---
         let destinationAddress = '';
-        let flags = Number(t.flags ?? 0);
+        const flags = Number(t.flags ?? 0);
         if (t.destination && typeof t.destination === 'object') {
             const dest = t.destination as Record<string, unknown>;
             const addr = (dest.address ?? dest.destinationaddress) as string;
@@ -90,10 +84,6 @@ export class TransferConditioner {
                 destinationAddress = addr ?? '';
             }
         }
-
-        // --- Convert remaining address fields ---
-        const feecurrencyid = addressToHex((t.feecurrencyid as string) ?? '');
-        const destcurrencyid = addressToHex((t.destcurrencyid ?? t.destinationcurrencyid) as string ?? '');
 
         return {
             serializedTransfer: '', // populated downstream if needed
