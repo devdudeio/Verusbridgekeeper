@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Local review artifacts (golden vectors live in tests/golden/fixtures/)
+review/
+
+# The repository root .gitignore excludes package-lock.json globally.
+# This subproject pins its dependency tree deliberately, so re-include it.
+!package-lock.json
