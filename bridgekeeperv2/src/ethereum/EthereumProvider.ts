@@ -28,16 +28,32 @@ export class EthereumProvider {
     private pongReceived = true;
     private reconnectCallbacks: Array<() => void | Promise<void>> = [];
     private lastPrivateKey?: string;
+    /** Set by disconnect() so an in-flight retry loop cannot resurrect the provider. */
+    private stopped = false;
+    private readonly createProvider: () => ethers.WebSocketProvider;
 
-    constructor(options: IProviderOptions) {
+    /**
+     * @param options - connection and reconnect settings
+     * @param createProvider - provider factory, overridable so the reconnect
+     *   path can be tested without a real endpoint
+     */
+    constructor(options: IProviderOptions, createProvider?: () => ethers.WebSocketProvider) {
         this.options = {
             autoReconnect: true,
             reconnectIntervalMs: 5_000,
             maxReconnectAttempts: 10,
             heartbeatIntervalMs: 30_000,
             txConfirmTimeoutMs: 120_000,
+            connectTimeoutMs: 15_000,
+            maxReconnectIntervalMs: 60_000,
             ...options,
         };
+        this.createProvider =
+            createProvider ??
+            ((): ethers.WebSocketProvider =>
+                new ethers.WebSocketProvider(this.options.url, undefined, {
+                    staticNetwork: true,
+                }));
     }
 
     /**
@@ -48,24 +64,40 @@ export class EthereumProvider {
         this.reconnectCallbacks.push(callback);
     }
 
-    /** Initialize the WebSocket provider and wallet */
+    /**
+     * Initialize the WebSocket provider and wallet.
+     *
+     * This is the entry point for the *first* connection. It resets the
+     * reconnect budget, which is why the retry loop must not call it — see
+     * openConnection().
+     */
     async connect(privateKey?: string): Promise<void> {
+        this.stopped = false;
+        this.reconnectAttempts = 0;
+        await this.openConnection(privateKey);
+    }
+
+    /**
+     * Open a socket and make it live. Deliberately does NOT touch
+     * reconnectAttempts: attemptReconnect() calls this in a loop bounded by
+     * that counter, and resetting it here made the bound unreachable.
+     */
+    private async openConnection(privateKey?: string): Promise<void> {
         this.stopHeartbeat();
 
         if (privateKey) {
             this.lastPrivateKey = privateKey;
         }
 
-        this.provider = new ethers.WebSocketProvider(
-            this.options.url,
-            undefined,
-            { staticNetwork: true },
-        );
+        // Release the socket, listeners and timers of any previous provider.
+        // Reconnecting used to overwrite this.provider and leak the old one.
+        await this.destroyProvider();
 
-        this.reconnectAttempts = 0;
+        const provider = this.createProvider();
+        this.provider = provider;
 
         if (this.lastPrivateKey) {
-            this.wallet = new ethers.Wallet(this.lastPrivateKey, this.provider);
+            this.wallet = new ethers.Wallet(this.lastPrivateKey, provider);
         }
 
         // Set up auto-reconnect on WebSocket close / error
@@ -73,11 +105,55 @@ export class EthereumProvider {
             this.setupReconnection();
         }
 
-        // Wait for the provider to be ready
-        await this.provider.ready;
+        try {
+            await this.waitUntilReady(provider);
+        } catch (err) {
+            // A provider that never answered must not be left installed, or
+            // isOnline() and every handler will keep using a dead socket.
+            await this.destroyProvider();
+            throw err;
+        }
 
         // Start ping/pong heartbeat after connection is established
         this.startHeartbeat();
+    }
+
+    /**
+     * Wait until the socket can actually answer a call.
+     *
+     * `provider.ready` is a boolean getter in ethers v6, so the previous
+     * `await this.provider.ready` resolved immediately and connect() could
+     * not fail — a dead endpoint reported a successful connection, and the
+     * retry loop logged "Successfully reconnected" against nothing.
+     */
+    private async waitUntilReady(provider: ethers.WebSocketProvider): Promise<void> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            await Promise.race([
+                provider.getBlockNumber(),
+                new Promise<never>((_resolve, reject) => {
+                    timer = setTimeout(
+                        () => reject(new Error('Timed out waiting for the Ethereum provider')),
+                        this.options.connectTimeoutMs,
+                    );
+                }),
+            ]);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    /** Destroy and forget the current provider, if any. */
+    private async destroyProvider(): Promise<void> {
+        if (!this.provider) return;
+        const provider = this.provider;
+        this.provider = null;
+        this.wallet = null;
+        try {
+            await provider.destroy();
+        } catch {
+            // Already torn down or in a bad state; nothing further to release.
+        }
     }
 
     /** Get the underlying ethers provider */
@@ -124,13 +200,11 @@ export class EthereumProvider {
 
     /** Disconnect the provider and clean up heartbeat */
     async disconnect(): Promise<void> {
+        // Marked first: an in-flight attemptReconnect() loop checks this and
+        // would otherwise open a fresh socket after shutdown had completed.
+        this.stopped = true;
         this.stopHeartbeat();
-
-        if (this.provider) {
-            await this.provider.destroy();
-            this.provider = null;
-            this.wallet = null;
-        }
+        await this.destroyProvider();
     }
 
     /**
@@ -194,18 +268,10 @@ export class EthereumProvider {
      */
     private async handleStaleConnection(): Promise<void> {
         this.stopHeartbeat();
+        await this.destroyProvider();
 
-        if (this.provider) {
-            try {
-                await this.provider.destroy();
-            } catch {
-                // Provider may already be in a bad state
-            }
-            this.provider = null;
-        }
-
-        if (this.options.autoReconnect && !this.reconnecting) {
-            this.attemptReconnect();
+        if (this.options.autoReconnect && !this.reconnecting && !this.stopped) {
+            void this.attemptReconnect();
         }
     }
 
@@ -253,38 +319,58 @@ export class EthereumProvider {
 
     /** Attempt to reconnect to the WebSocket */
     private async attemptReconnect(): Promise<void> {
-        if (this.reconnecting) return;
+        if (this.reconnecting || this.stopped) return;
         this.reconnecting = true;
 
         const maxAttempts = this.options.maxReconnectAttempts;
-        const intervalMs = this.options.reconnectIntervalMs;
 
-        while (this.reconnectAttempts < maxAttempts) {
-            this.reconnectAttempts++;
-            console.log(`Reconnection attempt ${this.reconnectAttempts}/${maxAttempts}...`);
+        try {
+            while (this.reconnectAttempts < maxAttempts) {
+                if (this.stopped) return;
 
-            try {
-                await this.connect(this.lastPrivateKey);
-                console.log('Successfully reconnected to WebSocket provider.');
-                this.reconnecting = false;
+                this.reconnectAttempts++;
+                console.log(`Reconnection attempt ${this.reconnectAttempts}/${maxAttempts}...`);
 
-                // Notify listeners (e.g. EventListener) to re-subscribe
-                for (const cb of this.reconnectCallbacks) {
-                    try {
-                        await cb();
-                    } catch (err) {
-                        console.error('Reconnect callback error:', err);
+                try {
+                    // openConnection(), not connect(): connect() resets the
+                    // attempt counter this loop is bounded by.
+                    await this.openConnection(this.lastPrivateKey);
+                    console.log('Successfully reconnected to WebSocket provider.');
+                    this.reconnectAttempts = 0;
+
+                    // Notify listeners (e.g. EventListener) to re-subscribe.
+                    // `reconnecting` stays true until these finish, so a close
+                    // during re-subscription cannot start a second loop.
+                    for (const cb of this.reconnectCallbacks) {
+                        try {
+                            await cb();
+                        } catch (err) {
+                            console.error('Reconnect callback error:', err);
+                        }
                     }
+
+                    return;
+                } catch (err) {
+                    console.error(
+                        `Reconnection failed: ${err instanceof Error ? err.message : err}`,
+                    );
+                    await new Promise((resolve) => setTimeout(resolve, this.backoffMs()));
                 }
-
-                return;
-            } catch (err) {
-                console.error(`Reconnection failed: ${err instanceof Error ? err.message : err}`);
-                await new Promise((resolve) => setTimeout(resolve, intervalMs));
             }
-        }
 
-        this.reconnecting = false;
-        console.error(`Failed to reconnect after ${maxAttempts} attempts.`);
+            console.error(`Failed to reconnect after ${maxAttempts} attempts.`);
+        } finally {
+            this.reconnecting = false;
+        }
+    }
+
+    /**
+     * Exponential backoff, capped. The previous fixed interval meant a node
+     * down for an hour was hammered every 5 seconds for the whole hour.
+     */
+    private backoffMs(): number {
+        const exponent = Math.max(0, this.reconnectAttempts - 1);
+        const delay = this.options.reconnectIntervalMs * 2 ** exponent;
+        return Math.min(delay, this.options.maxReconnectIntervalMs);
     }
 }
