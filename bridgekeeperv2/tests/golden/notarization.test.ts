@@ -47,48 +47,32 @@ describe('golden: the format the deployed contract accepts', () => {
 describe('golden: notarization serialization vs the legacy production output', () => {
     const legacyHex = chainVectors.live_reserialization.legacy_hex;
 
-    it('KNOWN DEFECT: emits one 20-byte map key per currency state and proof root', () => {
-        // The same live notarization, taken from verusd, serialized by both
-        // implementations. The accepted wire format carries no map keys — the
-        // chain vector above parses to an exact 1108/1108 byte fit without
-        // them — so the extra bytes here are wrong and setLatestData reverts.
+    it('serializes a live notarization exactly as the legacy does', () => {
+        // A notarization taken straight from verusd (getnotarizationdata),
+        // serialized by both implementations. The legacy output agrees with
+        // the accepted calldata format above, so equality here means this
+        // codec produces bytes the deployed contract accepts.
         //
-        // This assertion documents the defect. The commit that fixes it
-        // replaces the whole block with:
-        //     expect(produced).toBe(legacyHex)
+        // Before the map-key fix this produced 1239 bytes against the
+        // legacy's 1159 — 4 x 20, one key per currency state and proof root —
+        // diverging at byte 285.
         const produced = NotarizationCodec.serialize(
             liveNotarization as unknown as Record<string, unknown>,
         );
 
-        expect(byteLen(legacyHex)).toBe(1159);
-        expect(byteLen(produced)).toBe(1239);
-
-        const overhead = byteLen(produced) - byteLen(legacyHex);
-        const mapKeys =
-            (chainVectors.live_reserialization.input_shape.currencystates ?? 0) +
-            (chainVectors.live_reserialization.input_shape.proofroots ?? 0);
-        expect(overhead).toBe(mapKeys * 20);
+        expect(byteLen(produced)).toBe(byteLen(legacyHex));
+        expect(produced.toLowerCase()).toBe(legacyHex.toLowerCase());
     });
 
-    it('KNOWN DEFECT: diverges from the legacy at the first currency state', () => {
+    it('emits no map key before a currency state or a proof root', () => {
         const produced = NotarizationCodec.serialize(
             liveNotarization as unknown as Record<string, unknown>,
         ).toLowerCase();
-        const legacy = legacyHex.toLowerCase();
 
-        let firstDiff = -1;
-        for (let i = 0; i < Math.max(produced.length, legacy.length); i += 2) {
-            if (produced.slice(i, i + 2) !== legacy.slice(i, i + 2)) {
-                firstDiff = i / 2;
-                break;
-            }
-        }
-        expect(firstDiff).toBe(chainVectors.live_reserialization.first_divergence_byte);
-
-        // The extra bytes are a currency id where the legacy already has the
-        // currency state's version/flags.
-        expect(produced.slice(firstDiff * 2, firstDiff * 2 + 40)).toBe(
-            'a6ef9ea235635e328124ff3429db9f9e91b64e2d',
-        );
+        // At the first currency state the legacy has version/flags (0100 1000);
+        // the defect put a 20-byte currency id there instead.
+        const at285 = produced.slice(285 * 2, 285 * 2 + 40);
+        expect(at285).not.toBe('a6ef9ea235635e328124ff3429db9f9e91b64e2d');
+        expect(at285.slice(0, 8)).toBe('01001000');
     });
 });

@@ -263,10 +263,10 @@ function serializeCoinbaseCurrencyStates(states: unknown): Buffer {
     for (const item of items) {
         let stateObj: Record<string, unknown>;
         if (Array.isArray(states)) {
-            // Array format: each item is { iAddr: stateObj }
+            // Array format: each item is { iAddr: stateObj }. The map key is
+            // NOT written — see the note above serializeCProofRootArray. The
+            // currency state carries its own currencyid anyway.
             const keys = Object.keys(item);
-            // Write the outer systemid key (20 bytes) before the currency state
-            out = Buffer.concat([out, fromBase58Check(keys[0]).hash]);
             stateObj = item[keys[0]] as Record<string, unknown>;
         } else {
             stateObj = item;
@@ -276,12 +276,18 @@ function serializeCoinbaseCurrencyStates(states: unknown): Buffer {
     return out;
 }
 
-/** Serialize proof roots array. */
+/**
+ * Serialize proof roots array.
+ *
+ * These are `std::map` members on the Verus side, but the wire format the
+ * on-chain NotarizationSerializer accepts does NOT carry the map key before
+ * each entry — an entry begins directly with its version. Confirmed against
+ * accepted calldata: the no-key layout parses a real 1108-byte accepted
+ * notarization to an exact fit. The same applies to currency states above.
+ */
 function serializeCProofRootArray(roots: Array<Record<string, unknown>>): Buffer {
     let out = writeCompactSize(roots.length);
     for (const item of roots) {
-        // Write the outer systemid key (20 bytes) before the proof root data
-        out = Buffer.concat([out, fromBase58Check(item.systemid as string).hash]);
         out = Buffer.concat([out, writeUInt(item.version as number, 16)]);
         out = Buffer.concat([out, writeUInt(item.type as number, 16)]);
         out = Buffer.concat([out, fromBase58Check(item.systemid as string).hash]);
@@ -594,9 +600,9 @@ function deserializeCoinbaseCurrencyStates(r: BufReader): Array<Record<string, u
     const count = r.readCompactSize();
     const result: Array<Record<string, unknown>> = [];
     for (let i = 0; i < count; i++) {
-        const _currencyidHex = r.readUInt160Hex();
-        const currencyid = hexToIAddress(_currencyidHex);
+        // No map key on the wire; the state's own currencyid supplies it.
         const state = deserializeCoinbaseCurrencyState(r);
+        const currencyid = state.currencyid as string;
         result.push({ [currencyid]: state });
     }
     return result;
@@ -606,7 +612,7 @@ function deserializeProofRoots(r: BufReader): Array<Record<string, unknown>> {
     const count = r.readCompactSize();
     const roots: Array<Record<string, unknown>> = [];
     for (let i = 0; i < count; i++) {
-        const _sysHex = r.readUInt160Hex();
+        // No map key on the wire; each entry begins with its version.
         const root: Record<string, unknown> = {};
         root.version = r.readUInt16LE();
         root.type = r.readUInt16LE();
