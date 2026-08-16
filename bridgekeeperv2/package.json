@@ -24,7 +24,7 @@
     "ethers": "^6.13.0",
     "ini": "^6.0.0",
     "inquirer": "^9.2.12",
-    "verus-typescript-primitives": "github:VerusCoin/verus-typescript-primitives"
+    "verus-typescript-primitives": "git+https://github.com/VerusCoin/verus-typescript-primitives.git#30c951804228a285546a45457be57ead39d90888"
   },
   "devDependencies": {
     "@types/bn.js": "^5.1.5",
