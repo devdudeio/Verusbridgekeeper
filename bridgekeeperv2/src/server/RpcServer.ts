@@ -56,6 +56,15 @@ export class RpcServer {
         return this.server.listening;
     }
 
+    /**
+     * The port actually bound. Differs from the configured port when 0 was
+     * requested, which is how tests get an ephemeral port.
+     */
+    get boundPort(): number {
+        const addr = this.server.address();
+        return addr && typeof addr === 'object' ? addr.port : this.config.port;
+    }
+
     /** Recent log entries */
     get recentLogs(): string[] {
         return [...this.logs];
@@ -180,24 +189,57 @@ export class RpcServer {
                     console.log(`[DEBUG] <<< ${method} response:`, JSON.stringify(rpcResponse, null, 2));
                 }
 
+                // A handler that threw: the router reports it out of band.
+                // The daemon expects the legacy envelope, which always has a
+                // `result` key, so translate rather than forwarding the
+                // router's shape.
                 if (rpcResponse.error) {
-                    response.writeHead(402, 'Error', { 'Content-Type': 'application/json' });
-                } else {
-                    response.writeHead(200, 'OK', { 'Content-Type': 'application/json' });
+                    const message = rpcResponse.error.message;
+                    console.error(`RPC ${method} failed: ${message}`);
+                    this.addLog(`Error: ${method}: ${message}`);
+                    this.send(response, 500, { result: { error: true, message } });
+                    return;
                 }
-                response.write(JSON.stringify(rpcResponse));
-                response.end();
+
+                // A handler that returned an in-band error. This is the case
+                // that used to be answered 200: the check looked at the
+                // top-level `error` key, which the router sets only when a
+                // handler throws, so a returned {error:true} slipped through
+                // as success and a failing bridge looked healthy.
+                const inner = rpcResponse.result as { error?: unknown; message?: unknown } | undefined;
+                if (inner && typeof inner === 'object' && inner.error) {
+                    const message = typeof inner.message === 'string' ? inner.message : 'unknown';
+                    console.error(`RPC ${method} failed: ${message}`);
+                    this.addLog(`Error: ${method}: ${message}`);
+                    this.send(response, 402, rpcResponse);
+                    return;
+                }
+
+                this.send(response, 200, rpcResponse);
             }
         } catch (err: unknown) {
             if (!responseSent) {
                 responseSent = true;
                 clearTimeout(timeoutId);
                 const message = err instanceof Error ? err.message : 'Unknown error';
+                console.error(`RPC request failed: ${message}`);
                 this.addLog(`Error: ${message}`);
-                response.writeHead(500, 'Error', { 'Content-Type': 'application/json' });
-                response.write(JSON.stringify({ result: { error: true, message } }));
-                response.end();
+                this.send(response, 500, { result: { error: true, message } });
             }
+        }
+    }
+
+    /** Write a JSON response, tolerating a socket the peer already closed. */
+    private send(response: http.ServerResponse, status: number, body: unknown): void {
+        try {
+            response.writeHead(status, { 'Content-Type': 'application/json' });
+            response.write(JSON.stringify(body));
+            response.end();
+        } catch (err) {
+            console.error(
+                'Failed to write RPC response:',
+                err instanceof Error ? err.message : err,
+            );
         }
     }
 
