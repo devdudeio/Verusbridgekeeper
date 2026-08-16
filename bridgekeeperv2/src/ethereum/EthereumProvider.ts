@@ -220,6 +220,20 @@ export class EthereumProvider {
         const ws = this.provider.websocket;
 
         if ('on' in ws && typeof (ws as RawWebSocket).on === 'function') {
+            // 'error' MUST have a listener. ws extends EventEmitter, and an
+            // 'error' event with no listener is rethrown as an uncaught
+            // exception, which takes the whole daemon down on any blip from
+            // the Ethereum node. Reconnection is still driven by 'close',
+            // which normally follows; this handler exists so the process
+            // survives long enough to get there.
+            (ws as RawWebSocket).on('error', (...args: unknown[]) => {
+                const err = args[0];
+                console.error(
+                    'WebSocket error:',
+                    err instanceof Error ? err.message : String(err),
+                );
+            });
+
             (ws as RawWebSocket).on('close', () => {
                 if (!this.reconnecting && this.options.autoReconnect) {
                     this.attemptReconnect();

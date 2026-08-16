@@ -14,6 +14,25 @@ import { Command } from 'commander';
 import { BridgeKeeper } from './index';
 import { IBridgeConfig, Ticker } from './types/common';
 
+// Last-resort diagnostics. Without these a rejected promise or an uncaught
+// throw anywhere in the reconnect, heartbeat or request-queue machinery ends
+// the process with no explanation in the log, which is indistinguishable from
+// a clean shutdown to anything watching it.
+process.on('unhandledRejection', (reason: unknown) => {
+    console.error(
+        '[fatal] Unhandled promise rejection:',
+        reason instanceof Error ? (reason.stack ?? reason.message) : reason,
+    );
+});
+
+process.on('uncaughtException', (err: Error) => {
+    // Process state is undefined after an uncaught throw, so exit rather than
+    // limp on holding a signing key. Exiting non-zero also lets a supervisor
+    // distinguish this from the `stop` RPC.
+    console.error('[fatal] Uncaught exception:', err.stack ?? err.message);
+    process.exit(1);
+});
+
 const program = new Command();
 
 program
