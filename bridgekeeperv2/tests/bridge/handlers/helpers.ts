@@ -4,6 +4,7 @@
 
 import { vi } from 'vitest';
 import type { IHandlerDependencies } from '../../../src/bridge/handlers/types';
+import { ETH_PROOF, EXPORT_SET, DELEGATOR_ADDRESS } from '../../fixtures/exportSet';
 
 /**
  * Create a set of fully-mocked handler dependencies.
@@ -36,6 +37,10 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
                 transactions: ['0x1234'],
             }),
             getTransaction: vi.fn().mockResolvedValue({ gasPrice: 100000000000n }),
+            // Raw JSON-RPC. GetExportsHandler reaches through getProvider() to
+            // issue eth_getProof itself; without this the export path cannot be
+            // driven from a test at all.
+            send: vi.fn().mockResolvedValue(ETH_PROOF),
         }),
         isOnline: vi.fn().mockResolvedValue(true),
         getWallet: vi.fn().mockReturnValue({ address: '0x1234567890abcdef1234567890abcdef12345678' }),
@@ -64,6 +69,11 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
             getcurrency: vi.fn().mockResolvedValue('0x'),
             bestForks: vi.fn().mockResolvedValue('0x'),
             lastImportInfo: vi.fn().mockResolvedValue('0x' + '00'.repeat(128)),
+            // Used by GetExportsHandler; absent before the export
+            // characterization test needed them.
+            exportHeights: vi.fn().mockResolvedValue(1000n),
+            getReadyExportsByRange: vi.fn().mockResolvedValue([EXPORT_SET]),
+            getAddress: vi.fn().mockResolvedValue(DELEGATOR_ADDRESS),
         }),
     } as any;
 
