@@ -783,28 +783,41 @@ export function uint64ToVerusFloat(amount: bigint): string {
     return (isNegative ? '-' : '') + whole.toString() + '.' + decimal;
 }
 
-/** Serialize an array of {currency, amount} as a CCurrencyValueMap array */
+/**
+ * Serialize an array of {currency, amount} as a CCurrencyValueMap array.
+ *
+ * A CCurrencyValueMap is keyed by uint160, so its serialized order is defined
+ * by the currency hash and must not depend on the order entries were added.
+ * Callers build these maps by walking the transfer list, which yields
+ * arrival order, so sorting here is what makes the output well-defined.
+ */
 export function serializeCurrencyValueMapArray(
     items: Array<{ currency: string; amount: number }>,
 ): Buffer {
     const parts: Buffer[] = [writeCompactSize(items.length)];
 
-    for (const item of items) {
+    const sorted = [...items].sort((a, b) =>
+        Buffer.compare(currencyHash(a.currency), currencyHash(b.currency)),
+    );
+
+    for (const item of sorted) {
         parts.push(serializeSingleCurrencyValueMap(item));
     }
 
     return Buffer.concat(parts);
 }
 
+/** The 20-byte uint160 of a currency, given either a base58 address or 0x hex. */
+function currencyHash(currency: string): Buffer {
+    if (currency.startsWith('0x') || currency.startsWith('0X')) {
+        return Buffer.from(removeHexPrefix(currency), 'hex');
+    }
+    return fromBase58Check(currency).hash;
+}
+
 /** Serialize a single {currency, amount} as currency(20) + amount(uint64 LE) */
 export function serializeSingleCurrencyValueMap(item: { currency: string; amount: number }): Buffer {
-    // Get the 20-byte hash from base58 address or raw hex
-    let currencyBuf: Buffer;
-    if (item.currency.startsWith('0x') || item.currency.startsWith('0X')) {
-        currencyBuf = Buffer.from(removeHexPrefix(item.currency), 'hex');
-    } else {
-        currencyBuf = fromBase58Check(item.currency).hash;
-    }
+    const currencyBuf = currencyHash(item.currency);
 
     const amountBuf = Buffer.alloc(8);
     amountBuf.writeBigInt64LE(BigInt(item.amount));
