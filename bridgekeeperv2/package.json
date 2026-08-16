@@ -8,6 +8,7 @@
     "start": "ts-node src/cli.ts start",
     "start:prod": "node dist/cli.js start",
     "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "tools": "ts-node src/cli.ts tools",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
