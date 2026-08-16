@@ -10,10 +10,18 @@ export default tseslint.config(
             ecmaVersion: 2022,
             sourceType: 'module',
             parserOptions: {
-                project: './tsconfig.json',
+                project: './tsconfig.test.json',
             },
         },
         rules: {
+            // Type-aware rules. `project` was already set — the type information
+            // was being computed on every run and no rule consumed it. These are
+            // warnings for now and become errors once the existing violations
+            // are fixed; several of them sit in the transaction-sending path.
+            '@typescript-eslint/no-floating-promises': 'warn',
+            '@typescript-eslint/await-thenable': 'warn',
+            '@typescript-eslint/no-misused-promises': 'warn',
+            '@typescript-eslint/no-unnecessary-condition': 'warn',
             '@typescript-eslint/no-unused-vars': [
                 'warn',
                 { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
