@@ -162,6 +162,13 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
                 }
             }
 
+            // Skip if one of ours is already in the mempool
+            // (ethInteractor.js:1641).
+            const delegatorAddress = await delegator.getAddress();
+            if (await this.deps.provider.hasPendingTransactionTo(delegatorAddress)) {
+                return { error: true, message: 'An import is already pending' };
+            }
+
             // Static call to test for revert
             await delegator.submitImports.staticCall(importObj);
 

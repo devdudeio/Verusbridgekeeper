@@ -81,6 +81,60 @@ describe('spend policy', () => {
         expect(message).not.toMatch(/disabled/i);
     });
 
+    it('skips submitting an import while one is already in the mempool', async () => {
+        // Giving every send its own nonce removed the accidental de-duplication
+        // that used to happen when a retry reused a nonce and replaced the
+        // original. Without this guard a daemon retry becomes a second live
+        // transaction that mines and reverts.
+        const deps = createMockDeps();
+        (deps.provider.hasPendingTransactionTo as unknown as {
+            mockResolvedValue: (v: boolean) => void;
+        }).mockResolvedValue(true);
+
+        const result = await new SubmitImportsHandler(deps).handle(IMPORT_PARAMS);
+
+        expect(result).toMatchObject({ error: true });
+        expect(result.message).toMatch(/already pending/);
+        expect(deps.txSender.sendContractTransaction).not.toHaveBeenCalled();
+    });
+
+    it('skips submitting a notarization while one is already in the mempool', async () => {
+        const deps = createMockDeps();
+        (deps.provider.hasPendingTransactionTo as unknown as {
+            mockResolvedValue: (v: boolean) => void;
+        }).mockResolvedValue(true);
+
+        const params = [
+            { version: 1, proposer: { type: 4, address: 'iKjrTCwoPFRk44fAi2nYNbPG16ZUQjv1NB' } },
+            {
+                evidence: {
+                    chainobjects: [
+                        {
+                            vdxftype: 'iP1QT5ee7EP63WSrfjiMFc1dVJVSAy85cT',
+                            value: {
+                                signatures: {
+                                    iKjrTCwoPFRk44fAi2nYNbPG16ZUQjv1NB: {
+                                        signatures: ['0x20' + 'aa'.repeat(32) + 'bb'.repeat(32)],
+                                        blockheight: 1,
+                                    },
+                                },
+                            },
+                        },
+                    ],
+                },
+                output: { txid: '0x' + '22'.repeat(32), voutnum: 0 },
+            },
+        ];
+
+        const result = (await new SubmitNotarizationHandler(deps).handle(params)) as Record<
+            string,
+            unknown
+        >;
+
+        expect(String(result.message)).toMatch(/already pending/);
+        expect(deps.txSender.sendContractTransaction).not.toHaveBeenCalled();
+    });
+
     it('permits spending when neither switch is set', async () => {
         const deps = createMockDeps();
         const result = await new SubmitImportsHandler(deps).handle(IMPORT_PARAMS);

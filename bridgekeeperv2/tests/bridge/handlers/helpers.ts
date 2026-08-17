@@ -44,6 +44,8 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
             send: vi.fn().mockResolvedValue(ETH_PROOF),
         }),
         isOnline: vi.fn().mockResolvedValue(true),
+        // No transaction of ours in the mempool unless a test says otherwise.
+        hasPendingTransactionTo: vi.fn().mockResolvedValue(false),
         getWallet: vi.fn().mockReturnValue({ address: '0x1234567890abcdef1234567890abcdef12345678' }),
     } as any;
 
@@ -64,6 +66,7 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
             },
             checkImport: vi.fn().mockResolvedValue(false),
             lastImportInfo: vi.fn().mockResolvedValue('0x' + '00'.repeat(128)),
+            getAddress: vi.fn().mockResolvedValue(DELEGATOR_ADDRESS),
         }),
         getDelegatorReadOnly: vi.fn().mockReturnValue({
             claimableFees: vi.fn().mockResolvedValue(0n),

@@ -122,6 +122,16 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
             return { error: true, message: 'No wallet configured — cannot submit notarizations' };
         }
 
+        // Skip if one of ours is already in the mempool. Checked before any
+        // serialisation or signature work, since the result is discarded
+        // either way. Without this a daemon retry becomes a second live
+        // transaction: the nonce manager gives it its own nonce, so it no
+        // longer replaces the first — it mines alongside it and reverts.
+        const pendingDelegator = await this.deps.contracts.getDelegator().getAddress();
+        if (await this.deps.provider.hasPendingTransactionTo(pendingDelegator)) {
+            return { error: true, message: 'A notarization is already pending' };
+        }
+
         const notarizationObj = params[0] as Record<string, unknown>;
         const evidenceObj = params[1] as {
             evidence: { chainobjects: Array<{ vdxftype: string; value: { signatures: Record<string, unknown> } }> };

@@ -227,6 +227,36 @@ export class EthereumProvider {
         return this.getProvider().getBlock(tag);
     }
 
+    /**
+     * Whether a transaction to `address` is already sitting in the mempool.
+     *
+     * The legacy checks this before both submitimports and
+     * submitacceptednotarization (ethInteractor.js:1542, :1641) and skips the
+     * submission if one is found. It matters more here than it looks: giving
+     * every send its own nonce removed the accidental de-duplication that
+     * used to occur when a resubmission reused a nonce and replaced the
+     * original. Without this guard, a daemon retry becomes a second live
+     * transaction that mines, reverts and burns gas.
+     *
+     * A failure to read the mempool is reported as "no pending", matching the
+     * legacy: refusing to submit because the check itself failed would stall
+     * the bridge on a provider hiccup.
+     */
+    async hasPendingTransactionTo(address: string): Promise<boolean> {
+        try {
+            const block = await this.getProvider().getBlock('pending', true);
+            if (!block) return false;
+
+            const target = address.toLowerCase();
+            for (const tx of block.prefetchedTransactions) {
+                if (tx.to?.toLowerCase() === target) return true;
+            }
+            return false;
+        } catch {
+            return false;
+        }
+    }
+
     /** Get network info */
     async getNetwork(): Promise<ethers.Network> {
         return this.getProvider().getNetwork();
