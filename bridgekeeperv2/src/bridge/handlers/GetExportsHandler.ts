@@ -23,6 +23,7 @@ import {
     getChainConfig,
 } from '../../config/constants';
 import { removeHexPrefix, reverseHex, padHex } from '../../utils/hex';
+import { requireParams, asString, asHeight } from '../../utils/params';
 import {
     toBase58Check,
     fromBase58Check,
@@ -62,13 +63,20 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
     }
 
     async handle(params?: unknown[]): Promise<IGetExportsResult[]> {
-        if (!params || params.length < 3) {
-            throw new Error('getexports requires [chainname, heightstart, heightend]');
-        }
+        const p = requireParams(params, 3, 'getexports [chainname, heightstart, heightend]');
 
-        const chainname = params[0] as string;
-        let heightstart = params[1] as number;
-        const heightend = params[2] as number;
+        // Parsed, not asserted. A height arriving as the string "1" defeated
+        // `heightstart === 1`, and "256".toString(16) is "256" — which asks
+        // eth_getProof for a different block than the caller meant.
+        const chainname = asString(p[0], 'chainname');
+        let heightstart = asHeight(p[1], 'heightstart');
+        const heightend = asHeight(p[2], 'heightend');
+
+        if (heightend < heightstart) {
+            throw new Error(
+                `heightend (${heightend}) must not be below heightstart (${heightstart})`,
+            );
+        }
 
         const ticker = this.deps.config.ticker;
         const chainConfig = getChainConfig(ticker);

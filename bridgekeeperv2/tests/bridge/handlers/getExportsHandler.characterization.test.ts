@@ -75,4 +75,30 @@ describe('GetExportsHandler (characterization)', () => {
             /requires/,
         );
     });
+
+    it('rejects a non-integer height rather than silently using it', async () => {
+        // "abc" used to flow into blockHeight.toString(16) unchecked.
+        await expect(
+            handler.handle(['iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq', 'abc', 1010]),
+        ).rejects.toThrow(/heightstart must be a number/);
+    });
+
+    it('accepts a numeric string height and uses its numeric value', async () => {
+        // A daemon sending "1000" must select block 0x3e8, not 0x1000.
+        const result = await handler.handle(['iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq', '1000', '1010']);
+        expect(result).toHaveLength(1);
+
+        const send = deps.provider.getProvider().send as unknown as {
+            mock: { calls: unknown[][] };
+        };
+        expect(send.mock.calls[0][1]).toEqual(
+            expect.arrayContaining([expect.stringMatching(/^0x3f2$/)]),
+        );
+    });
+
+    it('rejects a range whose end is below its start', async () => {
+        await expect(
+            handler.handle(['iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq', 1010, 1000]),
+        ).rejects.toThrow(/must not be below/);
+    });
 });

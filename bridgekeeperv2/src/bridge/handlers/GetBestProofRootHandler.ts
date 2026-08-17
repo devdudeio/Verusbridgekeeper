@@ -18,6 +18,14 @@
 import { IRpcHandler } from '../../server/types';
 import { IGetBestProofRootResult, IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
+import { requireParams, asObject, asArray } from '../../utils/params';
+
+/**
+ * Upper bound on caller-supplied proof roots. Each costs an Ethereum round
+ * trip to validate, and the validation loop keeps running after the request
+ * has timed out.
+ */
+const MAX_PROOFROOTS = 100;
 import {
     ETH_NOTARIZATION_DEFAULT_VERSION,
     ETH_NOTARIZATION_DEFAULT_TYPE,
@@ -80,12 +88,18 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
      * @param params - `[{ proofroots: IInputProofRoot[] }]`
      */
     async handle(params?: unknown[]): Promise<IGetBestProofRootResult> {
-        if (!params || params.length < 1) {
-            throw new Error('getbestproofroot requires [{ proofroots }]');
-        }
+        const p = requireParams(params, 1, 'getbestproofroot [{ proofroots }]');
+        const input = asObject(p[0], 'input');
 
-        const input = params[0] as { proofroots?: IInputProofRoot[] };
-        const proofroots = input.proofroots ?? [];
+        // Bounded: each entry costs an Ethereum round trip to validate, and
+        // the loop is not cancelled when the request times out. An unbounded
+        // caller-supplied array was a way to keep the provider busy long
+        // after anyone was waiting for the answer.
+        const proofroots = (
+            input.proofroots === undefined
+                ? []
+                : asArray(input.proofroots, 'proofroots', MAX_PROOFROOTS)
+        ) as IInputProofRoot[];
         const ticker = this.deps.config.ticker;
 
         // Get latest block number (cached with 20 s throttle)
