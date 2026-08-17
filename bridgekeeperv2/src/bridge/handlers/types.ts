@@ -2,7 +2,13 @@
  * Bridge handler type definitions.
  */
 
-import { IRpcHandler } from '../../server/types';
+import type {
+    IProviderPort,
+    IContractsPort,
+    ITxSenderPort,
+    ICachePort,
+    IConfigPort,
+} from './ports';
 
 /** Result from getinfo handler */
 export interface IGetInfoResult {
@@ -96,13 +102,18 @@ export interface IContractTransfer {
     secondreserveid: string;
 }
 
-/** Result from getbestproofroot handler */
+/**
+ * Result from the getbestproofroot handler.
+ *
+ * The shape is dictated by what the Verus daemon reads, which is what the
+ * legacy keeper returns: bestindex and validindexes are top-level siblings of
+ * the two proof roots, not nested inside a `proofroots` array.
+ */
 export interface IGetBestProofRootResult {
-    version: number;
-    laststableheight: number;
-    lastconfirmedheight: number;
-    bestcurrencystate: unknown;
-    proofroots: unknown[];
+    bestindex: number;
+    validindexes: number[];
+    latestproofroot: Record<string, unknown> | null;
+    laststableproofroot: Record<string, unknown> | null;
 }
 
 /** Result from submitimports handler */
@@ -112,11 +123,37 @@ export interface ISubmitImportsResult {
     message?: string;
 }
 
-/** Base handler dependencies (injected into all handlers) */
+/**
+ * Operator switches that inhibit spending.
+ *
+ * These are brakes, not preferences: they exist so an operator can stop a
+ * keeper submitting transactions without stopping it serving reads. The
+ * legacy enforces them at ethInteractor.js:1508 (imports) and :1587
+ * (notarizations).
+ */
+export interface ISpendPolicy {
+    /** `--no-imports`: block submitimports only. */
+    importsDisabled: boolean;
+    /** `nowitnesssubmissions=true`: block every transaction submission. */
+    submissionsDisabled: boolean;
+}
+
+/**
+ * Base handler dependencies (injected into all handlers).
+ *
+ * Typed against the interfaces in ./ports, not against the five
+ * implementation classes. Naming the classes made the seam untestable: a
+ * double of the methods handlers call is not an EthereumProvider, so every
+ * mock had to be cast with `as any` and nothing at the seam was checked. The
+ * concrete classes satisfy these structurally — no `implements` needed — and
+ * so does a mock.
+ */
 export interface IHandlerDependencies {
-    provider: import('../../ethereum/EthereumProvider').EthereumProvider;
-    contracts: import('../../ethereum/ContractManager').ContractManager;
-    txSender: import('../../ethereum/TransactionSender').TransactionSender;
-    cache: import('../../cache/CacheManager').CacheManager;
-    config: import('../../config/ConfigManager').ConfigManager;
+    /** Operator spend inhibitors; handlers must consult these before sending. */
+    policy: ISpendPolicy;
+    provider: IProviderPort;
+    contracts: IContractsPort;
+    txSender: ITxSenderPort;
+    cache: ICachePort;
+    config: IConfigPort;
 }

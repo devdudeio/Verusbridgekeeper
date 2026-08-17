@@ -9,13 +9,10 @@
  * Results are cached for 300 s.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
-import {
-    VERSION_NOTARIZATIONDATA_CURRENT,
-    LIF,
-} from '../../config/constants';
+import { VERSION_NOTARIZATIONDATA_CURRENT, LIF } from '../../config/constants';
 
 /** Reverse bytes of a hex string (pair-wise) */
 function reverseBytes(hex: string): string {
@@ -88,9 +85,17 @@ export class GetNotarizationDataHandler implements IRpcHandler<unknown[], unknow
 
                         if ((j === 0 && i === 0) || i > 0) {
                             notarizations[calcIndex] = {
-                                txid: '0x' + reverseBytes(notarization.substring(txidPos, txidPos + LIF.BYTES32SIZE)),
+                                txid:
+                                    '0x' +
+                                    reverseBytes(
+                                        notarization.substring(txidPos, txidPos + LIF.BYTES32SIZE),
+                                    ),
                                 n: parseInt(notarization.slice(nPos, nPos + 8), LIF.HEX),
-                                hash: '0x' + reverseBytes(notarization.substring(hashPos, hashPos + LIF.BYTES32SIZE)),
+                                hash:
+                                    '0x' +
+                                    reverseBytes(
+                                        notarization.substring(hashPos, hashPos + LIF.BYTES32SIZE),
+                                    ),
                             };
                             forksData.push(calcIndex);
                             calcIndex++;
@@ -107,19 +112,28 @@ export class GetNotarizationDataHandler implements IRpcHandler<unknown[], unknow
             }
 
             if (forksArray.length === 0) {
-                notarizationResult.forks = [];
-                notarizationResult.lastconfirmed = -1;
-                notarizationResult.bestchain = -1;
+                notarizationResult['forks'] = [];
+                notarizationResult['lastconfirmed'] = -1;
+                notarizationResult['bestchain'] = -1;
             } else {
-                notarizationResult.forks = forksArray;
-                notarizationResult.lastconfirmed =
-                    forksArray.length === 1 && forksArray[0].length === 1 ? -1 : 0;
-                notarizationResult.bestchain = bestchain;
-                notarizationResult.notarizations = Object.keys(notarizations).map((idx) => ({
-                    index: parseInt(idx),
-                    txid: removeHexPrefix(notarizations[parseInt(idx)].txid),
-                    vout: notarizations[parseInt(idx)].n,
-                }));
+                notarizationResult['forks'] = forksArray;
+                notarizationResult['lastconfirmed'] =
+                    forksArray.length === 1 && forksArray[0]?.length === 1 ? -1 : 0;
+                // Deliberate divergence (G1a-023). When forks exist but none
+                // matches the last-confirmed notarization, the legacy leaves
+                // `bestchain` off the response entirely; v2 sends -1. The
+                // legacy already uses -1 as its "none" sentinel in the
+                // empty-forks branch above (ethInteractor.js:1357), so -1 is
+                // the value the daemon reads for that case anyway — sending it
+                // consistently is one shape instead of two.
+                notarizationResult['bestchain'] = bestchain;
+                notarizationResult['notarizations'] = Object.entries(notarizations).map(
+                    ([idx, entry]) => ({
+                        index: parseInt(idx),
+                        txid: removeHexPrefix(entry.txid),
+                        vout: entry.n,
+                    }),
+                );
             }
 
             this.deps.cache.api.set(CACHE_KEY, notarizationResult, CACHE_TTL);

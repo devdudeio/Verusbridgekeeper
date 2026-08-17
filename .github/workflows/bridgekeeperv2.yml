@@ -1,0 +1,53 @@
+name: bridgekeeperv2
+
+on:
+  push:
+    paths:
+      - 'bridgekeeperv2/**'
+      - '.github/workflows/bridgekeeperv2.yml'
+  pull_request:
+    paths:
+      - 'bridgekeeperv2/**'
+      - '.github/workflows/bridgekeeperv2.yml'
+
+defaults:
+  run:
+    working-directory: bridgekeeperv2
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # npm records the git dependencies as ssh:// in the lockfile regardless
+      # of the scheme declared in package.json. A CI runner has no ssh key, so
+      # rewrite those to https before installing.
+      - name: Use https for GitHub git dependencies
+        run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck (src + tests)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Runs the suite with coverage instead of plain `npm test` — same tests,
+      # plus the ratchet. Below the thresholds in vitest.config.ts this fails.
+      - name: Test with coverage
+        run: npm run coverage
+
+      # Reported, not enforced. A new advisory against any transitive
+      # dependency would otherwise block unrelated pull requests, including
+      # urgent consensus fixes. It also cannot see the two git dependencies,
+      # so a green audit here is weaker evidence than it looks.
+      - name: Audit
+        run: npm audit --audit-level=high
+        continue-on-error: true

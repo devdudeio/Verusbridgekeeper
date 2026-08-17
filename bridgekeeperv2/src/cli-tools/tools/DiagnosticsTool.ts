@@ -9,43 +9,33 @@
  */
 
 import { ethers } from 'ethers';
-import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import {
+    ICliTool,
+    IToolContext,
+    ToolCategory,
+    createReadOnlyProvider,
+    createToolProvider,
+} from '../types';
 import { ContractType } from '../../config/constants';
+import { uint64ToVerusFloat } from '../../serialization/primitives';
+import type { IDelegatorContract } from '../../ethereum/delegator';
+import { POT_ABI, IPotContract } from '../potContract';
 
 /* ----- VDXF keys ----- */
 const VDXF_SYSTEM_DAI_HOLDINGS =
     '0x000000000000000000000000334711b41Cf095C9D44d1a209f34bf3559eA7640';
-const VDXFID_DAI_DSR_SUPPLY =
-    '0x00000000000000000000000084206E821f7bB4c6F390299c1367600F608c28C8';
+const VDXFID_DAI_DSR_SUPPLY = '0x00000000000000000000000084206E821f7bB4c6F390299c1367600F608c28C8';
 const VDXF_SYSTEM_NOTARIZATION_NOTARYFEEPOOL =
     '0x00000000000000000000000039aDf7BA6E5c91eeef476Bb4aC9417549ba0d51a';
-const EMPTY_LOCATION =
-    '0x0100000000000000000000000000000000000000000000000000000000000000';
+const EMPTY_LOCATION = '0x0100000000000000000000000000000000000000000000000000000000000000';
 
 /** MakerDAO DSR Pot (mainnet) */
 const DSR_POT_ADDRESS = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7';
-const POT_ABI = [
-    'function chi() view returns (uint256)',
-    'function rho() view returns (uint256)',
-    'function pie(address) view returns (uint256)',
-];
-
 const RAY = 10n ** 27n;
 const NUM_SUB_CONTRACTS = 11;
 
 function rmul(x: bigint, y: bigint): bigint {
     return (x * y) / RAY;
-}
-
-function rdivup(x: bigint, y: bigint): bigint {
-    return (x * RAY + y - 1n) / y;
-}
-
-function uint64ToVerusFloat(value: bigint): string {
-    const SATS = 100_000_000n;
-    const whole = value / SATS;
-    const frac = value % SATS;
-    return `${whole}.${frac.toString().padStart(8, '0')}`;
 }
 
 export class DiagnosticsTool implements ICliTool {
@@ -73,10 +63,16 @@ export class DiagnosticsTool implements ICliTool {
                 name: 'action',
                 message: 'Select diagnostic:',
                 choices: [
-                    { name: 'Wallet Balance       — ETH balance of the bridge wallet', value: 'balance' },
+                    {
+                        name: 'Wallet Balance       — ETH balance of the bridge wallet',
+                        value: 'balance',
+                    },
                     { name: 'Notary Fee Pool      — Claimable notary pool fees', value: 'fees' },
                     { name: 'DAI / DSR Health     — Full DAI health check', value: 'dai' },
-                    { name: 'List Sub-Contracts   — Current sub-contract addresses', value: 'contracts' },
+                    {
+                        name: 'List Sub-Contracts   — Current sub-contract addresses',
+                        value: 'contracts',
+                    },
                     { name: 'Convert Address      — Base58 → hex conversion', value: 'convert' },
                 ],
             },
@@ -90,7 +86,11 @@ export class DiagnosticsTool implements ICliTool {
         // Wallet balance requires a private key to derive the wallet address
         if (action === 'balance') {
             if (!ctx.privateKey) {
-                console.log(chalk.yellow('⚠ Wallet balance requires a private key in veth.conf to derive the wallet address.'));
+                console.log(
+                    chalk.yellow(
+                        '⚠ Wallet balance requires a private key in veth.conf to derive the wallet address.',
+                    ),
+                );
                 return;
             }
             const { provider, wallet } = await createToolProvider(ctx);
@@ -138,7 +138,7 @@ export class DiagnosticsTool implements ICliTool {
 
     /** Show notary fee pool balance */
     private async showFeePool(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
         const [fees1, fees2] = await Promise.all([
@@ -154,19 +154,23 @@ export class DiagnosticsTool implements ICliTool {
 
     /** Full DAI DSR health check (mirrors getcontractdai.js) */
     private async showDaiHealth(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         provider: ethers.WebSocketProvider,
         delegatorAddress: string,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
-        const potContract = new ethers.Contract(DSR_POT_ADDRESS, POT_ABI, provider);
+        const potContract = new ethers.Contract(
+            DSR_POT_ADDRESS,
+            POT_ABI,
+            provider,
+        ) as unknown as IPotContract;
 
         const [daiHoldings, dsrSupply, chi, rho, actualPie] = await Promise.all([
             delegator.claimableFees(VDXF_SYSTEM_DAI_HOLDINGS) as Promise<bigint>,
             delegator.claimableFees(VDXFID_DAI_DSR_SUPPLY) as Promise<bigint>,
-            potContract.chi() as Promise<bigint>,
-            potContract.rho() as Promise<bigint>,
-            potContract.pie(delegatorAddress) as Promise<bigint>,
+            potContract.chi(),
+            potContract.rho(),
+            potContract.pie(delegatorAddress),
         ]);
 
         const recordedDaiInDsr = rmul(chi, dsrSupply);
@@ -207,7 +211,7 @@ export class DiagnosticsTool implements ICliTool {
 
     /** List all sub-contract addresses */
     private async listContracts(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
         console.log(chalk.bold('\nSub-Contracts:'));

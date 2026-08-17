@@ -1,0 +1,14 @@
+{
+  "description": "Legacy util.writeCompactSize(v) -> hex. Source: utils.js:309 (executed).",
+  "vectors": {
+    "0": "00",
+    "1": "01",
+    "252": "fc",
+    "253": "fdfd00",
+    "255": "fdff00",
+    "65535": "fdffff",
+    "65536": "fe00000100",
+    "70000": "fe70110100",
+    "4294967295": "feffffffff"
+  }
+}

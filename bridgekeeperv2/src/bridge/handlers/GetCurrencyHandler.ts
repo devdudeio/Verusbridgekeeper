@@ -9,11 +9,11 @@
  */
 
 import { ethers } from 'ethers';
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IGetCurrencyResult, IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 import { fromBase58Check, toBase58Check } from 'verus-typescript-primitives';
-import { I_ADDR_VERSION } from 'verus-typescript-primitives/dist/constants/vdxf';
+import { I_ADDRESS_VERSION as I_ADDR_VERSION } from '../../config/vdxf-constants';
 
 /** Cache TTL for currency data: 60 seconds */
 const CURRENCY_CACHE_TTL = 60_000;
@@ -44,8 +44,13 @@ export class GetCurrencyHandler implements IRpcHandler<unknown[], IGetCurrencyRe
 
         const currency = params[0] as string;
 
-        // Check cache
-        const cached = this.deps.cache.api.get<IGetCurrencyResult>('getCurrency');
+        // Cache per currency. The key used to be the constant 'getCurrency',
+        // so the first currency queried was returned for every subsequent
+        // one until the entry expired — a cache that answers wrongly rather
+        // than staleley. The legacy has the same defect
+        // (ethInteractor.js:849); this departs from it deliberately.
+        const cacheKey = `getCurrency:${currency}`;
+        const cached = this.deps.cache.api.get<IGetCurrencyResult>(cacheKey);
         if (cached) return cached;
 
         try {
@@ -61,22 +66,22 @@ export class GetCurrencyHandler implements IRpcHandler<unknown[], IGetCurrencyRe
             const abiCoder = ethers.AbiCoder.defaultAbiCoder();
             const decoded = abiCoder.decode(
                 [
-                    'uint256',    // 0  version
-                    'string',     // 1  name
-                    'address',    // 2  currencyid
-                    'address',    // 3  parent
-                    'address',    // 4  systemid
-                    'uint8',      // 5  notarizationprotocol
-                    'uint8',      // 6  proofprotocol
+                    'uint256', // 0  version
+                    'string', // 1  name
+                    'address', // 2  currencyid
+                    'address', // 3  parent
+                    'address', // 4  systemid
+                    'uint8', // 5  notarizationprotocol
+                    'uint8', // 6  proofprotocol
                     'tuple(uint8,bytes)', // 7  nativecurrencyid
-                    'address',    // 8  launchsystemid
-                    'uint256',    // 9  startblock
-                    'uint256',    // 10 endblock
-                    'uint256',    // 11 initialsupply
-                    'uint256',    // 12 prelaunchcarveout
-                    'address',    // 13 gatewayid
-                    'address[]',  // 14 notaries
-                    'uint256',    // 15 minnotariesconfirm
+                    'address', // 8  launchsystemid
+                    'uint256', // 9  startblock
+                    'uint256', // 10 endblock
+                    'uint256', // 11 initialsupply
+                    'uint256', // 12 prelaunchcarveout
+                    'address', // 13 gatewayid
+                    'address[]', // 14 notaries
+                    'uint256', // 15 minnotariesconfirm
                 ],
                 '0x' + info.slice(66),
             );
@@ -110,7 +115,7 @@ export class GetCurrencyHandler implements IRpcHandler<unknown[], IGetCurrencyRe
                 bestcurrencystate: null,
             };
 
-            this.deps.cache.api.set('getCurrency', result, CURRENCY_CACHE_TTL);
+            this.deps.cache.api.set(cacheKey, result, CURRENCY_CACHE_TTL);
             return result;
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);

@@ -13,13 +13,30 @@
 import { Command } from 'commander';
 import { BridgeKeeper } from './index';
 import { IBridgeConfig, Ticker } from './types/common';
+import { setLogLevel } from './utils/logger';
+
+// Last-resort diagnostics. Without these a rejected promise or an uncaught
+// throw anywhere in the reconnect, heartbeat or request-queue machinery ends
+// the process with no explanation in the log, which is indistinguishable from
+// a clean shutdown to anything watching it.
+process.on('unhandledRejection', (reason: unknown) => {
+    console.error(
+        '[fatal] Unhandled promise rejection:',
+        reason instanceof Error ? (reason.stack ?? reason.message) : reason,
+    );
+});
+
+process.on('uncaughtException', (err: Error) => {
+    // Process state is undefined after an uncaught throw, so exit rather than
+    // limp on holding a signing key. Exiting non-zero also lets a supervisor
+    // distinguish this from the `stop` RPC.
+    console.error('[fatal] Uncaught exception:', err.stack ?? err.message);
+    process.exit(1);
+});
 
 const program = new Command();
 
-program
-    .name('bridgekeeper')
-    .description('Verus-Ethereum Bridge Keeper v2')
-    .version('2.0.0');
+program.name('bridgekeeper').description('Verus-Ethereum Bridge Keeper v2').version('2.0.0');
 
 program
     .command('start')
@@ -28,19 +45,31 @@ program
     .option('-d, --debug', 'Enable debug logging', false)
     .option('--debug-submit', 'Debug import submissions', false)
     .option('--debug-notarization', 'Debug notarizations', false)
-    .option('--no-imports', 'Disable import processing', false)
+    // No default value: commander stores a negated flag under its positive
+    // name, so this populates `imports`, defaulting to true and becoming
+    // false when --no-imports is passed. Supplying `false` as the default
+    // pins `imports` to false and makes the flag meaningless.
+    .option('--no-imports', 'Disable import processing')
     .option('--check-hash', 'Enable hash checking', false)
     .option('--console-log', 'Enable timestamped console logging', false)
     .action(async (cmdOpts) => {
         const opts = cmdOpts;
         const ticker: Ticker = opts.testnet ? 'VRSCTEST' : 'VRSC';
 
+        // Make the documented flags mean something: the level has to be set
+        // here, after parsing, because module-level loggers are constructed
+        // when their module is imported.
+        if (opts.debug || opts.consoleLog) setLogLevel('debug');
+
         const config: IBridgeConfig = {
             ticker,
             debug: opts.debug,
             debugSubmit: opts.debugSubmit,
             debugNotarization: opts.debugNotarization,
-            noImports: opts.noImports === true, // commander inverts --no-imports
+            // commander stores --no-imports under `imports`; there is no
+            // `noImports` property, so the previous `opts.noImports === true`
+            // was always false and the brake never engaged.
+            noImports: opts.imports === false,
             checkHash: opts.checkHash,
             consoleLog: opts.consoleLog,
         };
@@ -56,14 +85,20 @@ program
         }
 
         // Handle graceful shutdown
+        // An RPC `stop` tears everything down; without this the process would
+        // stay alive with no listener and no Ethereum connection, held open
+        // by process.stdin.resume() below — a zombie a supervisor reports as
+        // healthy.
+        bridge.onShutdownComplete = (code: number) => process.exit(code);
+
         const shutdown = async () => {
             console.log('\nShutting down...');
-            await bridge.stop();
-            process.exit(0);
+            const result = await bridge.stop();
+            process.exit(result instanceof Error ? 1 : 0);
         };
 
-        process.on('SIGINT', shutdown);
-        process.on('SIGTERM', shutdown);
+        process.on('SIGINT', () => void shutdown());
+        process.on('SIGTERM', () => void shutdown());
 
         // Keep the process alive
         process.stdin.resume();

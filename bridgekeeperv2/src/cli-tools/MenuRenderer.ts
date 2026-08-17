@@ -23,25 +23,24 @@ export class MenuRenderer {
 
         console.clear();
         console.log(
-            boxen(
-                chalk.bold('Verus Bridge Keeper Tools\n') +
-                    chalk.dim(`${this.ticker} network`),
-                {
-                    padding: 1,
-                    borderStyle: 'double',
-                    borderColor: 'blue',
-                },
-            ),
+            boxen(chalk.bold('Verus Bridge Keeper Tools\n') + chalk.dim(`${this.ticker} network`), {
+                padding: 1,
+                borderStyle: 'double',
+                borderColor: 'blue',
+            }),
         );
 
-        // Group tools by category
+        // Group tools by category. Separators are interleaved with real choices,
+        // so the array holds both shapes.
         const categories = Object.values(ToolCategory);
-        const choices: Array<{ name: string; value: string }> = [];
+        const choices: Array<
+            { name: string; value: string } | InstanceType<typeof inquirer.Separator>
+        > = [];
 
         for (const category of categories) {
             const categoryTools = this.tools.filter((t) => t.category === category);
             if (categoryTools.length > 0) {
-                choices.push(new inquirer.Separator(`--- ${category} ---`) as any);
+                choices.push(new inquirer.Separator(`--- ${category} ---`));
                 for (const tool of categoryTools) {
                     choices.push({
                         name: `  ${tool.name} — ${tool.description}`,
@@ -51,7 +50,7 @@ export class MenuRenderer {
             }
         }
 
-        choices.push(new inquirer.Separator() as any);
+        choices.push(new inquirer.Separator());
         choices.push({ name: chalk.red('Exit'), value: '__exit__' });
 
         const { choice } = await inquirer.prompt([

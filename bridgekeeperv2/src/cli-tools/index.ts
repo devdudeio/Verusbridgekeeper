@@ -34,19 +34,22 @@ export class CliMenu {
             // Verus daemon conf not available — some tools may not work
         }
 
+        // Optional members are omitted rather than set to undefined: with
+        // exactOptionalPropertyTypes those are different things, and a tool
+        // checking `'privateKey' in ctx` should see the truth.
         const ctx: IToolContext = {
             ticker: this.ticker,
             ethNodeUrl: conf.ethnode,
             delegatorAddress: conf.delegatorcontractaddress,
-            privateKey: conf.privatekey || undefined,
-            verusDaemonRpc,
+            ...(conf.privatekey ? { privateKey: conf.privatekey } : {}),
+            ...(verusDaemonRpc ? { verusDaemonRpc } : {}),
         };
 
         const tools = createTools();
         const renderer = new MenuRenderer(this.ticker, tools);
         const runner = new ToolRunner();
 
-        while (true) {
+        for (;;) {
             const selected = await renderer.showMainMenu();
             if (!selected) {
                 console.log('Goodbye!');

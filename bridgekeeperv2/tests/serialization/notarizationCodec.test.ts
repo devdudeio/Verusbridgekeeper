@@ -1,12 +1,23 @@
 /**
  * NotarizationCodec unit tests.
  *
- * Uses the golden test pair from the old notarizationSerializer.js:
- * `check2` (input notarization object) → `check3` (expected serialized hex).
+ * `check2` is the notarization object embedded in the legacy
+ * utilities/notarizationSerializer.js. `check3` is the expected serialization
+ * of it.
+ *
+ * NOTE ON check3: the hex literal committed alongside check2 in the legacy
+ * file is stale. It predates commit 7848f90 (2022-11-02), which removed the
+ * 20-byte map key from every currency state and proof root when a new
+ * on-chain NotarizationSerializer was deployed, and it is 80 bytes longer
+ * than what that serializer has produced ever since. The value used here is
+ * instead the output of *executing* the current legacy serializer on check2,
+ * which agrees byte for byte with calldata the deployed contract accepted
+ * (see tests/golden/notarization.test.ts).
  */
 
 import { describe, it, expect } from 'vitest';
 import { NotarizationCodec } from '../../src/serialization/NotarizationCodec';
+import { at, asNotarization } from '../helpers';
 
 /**
  * `check2` — notarization object from notarizationSerializer.js lines 539–693.
@@ -56,12 +67,10 @@ const check2: Record<string, unknown> = {
         primarycurrencyout: 0.0,
         preconvertedout: 0.0,
     },
-    prevnotarizationtxid:
-        '7de670c91caca95fe2a3d0c6eeae27e4a2b49db73d04d881253b8433371e4037',
+    prevnotarizationtxid: '7de670c91caca95fe2a3d0c6eeae27e4a2b49db73d04d881253b8433371e4037',
     prevnotarizationout: 1,
     prevheight: 7808031,
-    hashprevcrossnotarization:
-        '0000000000000000000000000000000000000000000000000000000000000000',
+    hashprevcrossnotarization: '0000000000000000000000000000000000000000000000000000000000000000',
     currencystates: [
         {
             iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq: {
@@ -151,10 +160,8 @@ const check2: Record<string, unknown> = {
             type: 2,
             systemid: 'iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm',
             height: 7808047,
-            stateroot:
-                '96be998ace7773889f648c1ea5a54429b443286f916517ff3977d22781af8107',
-            blockhash:
-                'b3b2b2a2604dbe42cb8cb7dcabd7483afec391c51be114b0bb8efff8b7b25a8e',
+            stateroot: '96be998ace7773889f648c1ea5a54429b443286f916517ff3977d22781af8107',
+            blockhash: 'b3b2b2a2604dbe42cb8cb7dcabd7483afec391c51be114b0bb8efff8b7b25a8e',
             power: '0000000000000000000000000000000000000000000000000000000000a4a470',
             gasprice: 0,
         },
@@ -163,10 +170,8 @@ const check2: Record<string, unknown> = {
             type: 1,
             systemid: 'iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq',
             height: 310,
-            stateroot:
-                '2fbd5be03b09b9095306ba5d01029e5fc748b590517af1417f897fa5400b65f1',
-            blockhash:
-                'fbf80ddc6ac20a2755393fa4be0d7218275afea0bcba944d75333353ab7ca99c',
+            stateroot: '2fbd5be03b09b9095306ba5d01029e5fc748b590517af1417f897fa5400b65f1',
+            blockhash: 'fbf80ddc6ac20a2755393fa4be0d7218275afea0bcba944d75333353ab7ca99c',
             power: '00000000000000000146fde3db3e8b63000000000000000000000001ce72bcf5',
         },
     ],
@@ -174,16 +179,16 @@ const check2: Record<string, unknown> = {
 };
 
 /**
- * `check3` — expected hex output of `serializeNotarization(check2)`,
- * from notarizationSerializer.js line 850.
+ * `check3` — expected hex output of `serializeNotarization(check2)`, obtained
+ * by running the legacy serializer rather than by copying its stale comment.
  */
 const check3 =
-    '0x01810c0414b26820ee0c9b1276aac834cf457026a575dfce8467460c2f56774ed27eeb8685f29f6cec0b090b000100300067460c2f56774ed27eeb8685f29f6cec0b090b0001a6ef9ea235635e328124ff3429db9f9e91b64e2d0100000000011027000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000001000000000000000001000000000000000001000000000000000001000000000000000001000000000000000001000000000100000000000000002f24770037401e3733843b2581d8043db79db4a2e427aeeec6d0a3e25fa9ac1cc970e67d0100000000000000000000000000000000000000000000000000000000000000000000001f24770002a6ef9ea235635e328124ff3429db9f9e91b64e2d01001000a6ef9ea235635e328124ff3429db9f9e91b64e2d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ffece948b8a38bbcc813411d2597f7f8485a068901000300ffece948b8a38bbcc813411d2597f7f8485a068903a6ef9ea235635e328124ff3429db9f9e91b64e2df0a1263056c30e221f0f851c36b767fff2544f7f67460c2f56774ed27eeb8685f29f6cec0b090b000356a0fc0155a0fc0155a0fc010300000000000000000000000000000000000000000000000095ddb082e7ff000095ddb082e7ff000000000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000032b010000000000002c010000000000002c01000000000000030000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000003000000000000000000000000030000000000000000000000000000000000000000000000000267460c2f56774ed27eeb8685f29f6cec0b090b000100020067460c2f56774ed27eeb8685f29f6cec0b090b002f2477000781af8127d27739ff1765916f2843b42944a5a51e8c649f887377ce8a99be968e5ab2b7f8ff8ebbb014e11bc591c3fe3a48d7abdcb78ccb42be4d60a2b2b2b370a4a400000000000000000000000000000000000000000000000000000000000000000000000000a6ef9ea235635e328124ff3429db9f9e91b64e2d01000100a6ef9ea235635e328124ff3429db9f9e91b64e2d36010000f1650b40a57f897f41f17a5190b548c75f9e02015dba065309b9093be05bbd2f9ca97cab533333754d94babca0fe5a2718720dbea43f3955270ac26adc0df8fbf5bc72ce010000000000000000000000638b3edbe3fd4601000000000000000000';
+    '0x01810c0414b26820ee0c9b1276aac834cf457026a575dfce8467460c2f56774ed27eeb8685f29f6cec0b090b000100300067460c2f56774ed27eeb8685f29f6cec0b090b0001a6ef9ea235635e328124ff3429db9f9e91b64e2d0100000000011027000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000001000000000000000001000000000000000001000000000000000001000000000000000001000000000000000001000000000100000000000000002f24770037401e3733843b2581d8043db79db4a2e427aeeec6d0a3e25fa9ac1cc970e67d0100000000000000000000000000000000000000000000000000000000000000000000001f2477000201001000a6ef9ea235635e328124ff3429db9f9e91b64e2d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000300ffece948b8a38bbcc813411d2597f7f8485a068903a6ef9ea235635e328124ff3429db9f9e91b64e2df0a1263056c30e221f0f851c36b767fff2544f7f67460c2f56774ed27eeb8685f29f6cec0b090b000356a0fc0155a0fc0155a0fc010300000000000000000000000000000000000000000000000095ddb082e7ff000095ddb082e7ff000000000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000032b010000000000002c010000000000002c0100000000000003000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000300000000000000000000000003000000000000000000000000000000000000000000000000020100020067460c2f56774ed27eeb8685f29f6cec0b090b002f2477000781af8127d27739ff1765916f2843b42944a5a51e8c649f887377ce8a99be968e5ab2b7f8ff8ebbb014e11bc591c3fe3a48d7abdcb78ccb42be4d60a2b2b2b370a4a40000000000000000000000000000000000000000000000000000000000000000000000000001000100a6ef9ea235635e328124ff3429db9f9e91b64e2d36010000f1650b40a57f897f41f17a5190b548c75f9e02015dba065309b9093be05bbd2f9ca97cab533333754d94babca0fe5a2718720dbea43f3955270ac26adc0df8fbf5bc72ce010000000000000000000000638b3edbe3fd4601000000000000000000';
 
 describe('NotarizationCodec', () => {
     describe('serialize', () => {
         it('should produce the golden hex output for check2', () => {
-            const result = NotarizationCodec.serialize(check2);
+            const result = NotarizationCodec.serialize(asNotarization(check2));
             expect(result).toBe(check3);
         });
 
@@ -346,14 +351,35 @@ describe('NotarizationCodec', () => {
             };
 
             // Both check2 and check4 (with same height) should produce the same output
-            const result = NotarizationCodec.serialize(check4);
+            const result = NotarizationCodec.serialize(asNotarization(check4));
             expect(result).toBe(check3);
         });
     });
 
     describe('deserialize', () => {
+        it('roundtrips bytes — serialize(deserialize(x)) === x', () => {
+            // The only test that makes the encoder and decoder police each
+            // other. It failed when first written, on this file's own golden
+            // vector: check2 carries supply 1000000.0 (1e14 sats), the
+            // encoder handled it correctly, and readVarInt decoded it as
+            // 2.76447232 because it accumulated with `|`, which coerces to
+            // int32. Fixed by accumulating in BigInt.
+            const hex = NotarizationCodec.serialize(asNotarization(check2));
+            expect(
+                NotarizationCodec.serialize(asNotarization(NotarizationCodec.deserialize(hex))),
+            ).toBe(hex);
+        });
+
+        it('decodes a large currency supply exactly', () => {
+            const hex = NotarizationCodec.serialize(asNotarization(check2));
+            const parsed = NotarizationCodec.deserialize(hex);
+            const states = parsed.currencystates as Array<Record<string, unknown>>;
+            const bridge = Object.values(at(states, 1))[0] as Record<string, unknown>;
+            expect(bridge['supply']).toBe('1000000.00000000');
+        });
+
         it('should roundtrip — deserialize(serialize(check2)) preserves key fields', () => {
-            const hex = NotarizationCodec.serialize(check2);
+            const hex = NotarizationCodec.serialize(asNotarization(check2));
             const parsed = NotarizationCodec.deserialize(hex);
 
             expect(parsed.version).toBe(1);
@@ -389,7 +415,7 @@ describe('NotarizationCodec', () => {
 
     describe('serialize edge cases', () => {
         it('should handle empty nodes array', () => {
-            const result = NotarizationCodec.serialize(check2);
+            const result = NotarizationCodec.serialize(asNotarization(check2));
             // The hex should end with "00" (compactsize 0 for empty nodes)
             expect(result.endsWith('00')).toBe(true);
         });

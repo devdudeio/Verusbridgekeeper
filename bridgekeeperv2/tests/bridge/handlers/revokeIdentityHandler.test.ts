@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { RevokeIdentityHandler } from '../../../src/bridge/handlers/RevokeIdentityHandler';
 import { createMockDeps } from './helpers';
 import type { IHandlerDependencies } from '../../../src/bridge/handlers/types';
+import { asMock } from '../../helpers';
 
 describe('RevokeIdentityHandler', () => {
     let handler: RevokeIdentityHandler;
@@ -23,13 +24,13 @@ describe('RevokeIdentityHandler', () => {
     });
 
     it('should return error when getDelegator throws', async () => {
-        (deps.contracts.getDelegator as any).mockImplementation(() => {
+        asMock(deps.contracts.getDelegator).mockImplementation(() => {
             throw new Error('No wallet configured');
         });
 
-        const result = await handler.handle() as Record<string, unknown>;
+        const result = (await handler.handle()) as Record<string, unknown>;
         expect(result).toHaveProperty('error', true);
-        expect(result.message).toContain('No wallet');
+        expect(result['message']).toContain('No wallet');
     });
 
     it('should call staticCall before sending transaction', async () => {

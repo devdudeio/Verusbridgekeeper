@@ -12,9 +12,10 @@
  */
 
 import { ethers } from 'ethers';
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { NotarizationCodec } from '../../serialization/NotarizationCodec';
+import type { INotarization } from '../../serialization/types';
 import { removeHexPrefix, addHexPrefix } from '../../utils/hex';
 import { fromBase58Check } from 'verus-typescript-primitives';
 import { NOTARIZATION_MAX_GAS } from '../../config/constants';
@@ -29,7 +30,7 @@ function reverseBytes(hex: string): string {
 }
 
 /** Split a 65-byte hex signature into { v, r, s }. */
-function splitSignature(sig: string): { v: number; r: string; s: string } {
+export function splitSignature(sig: string): { v: number; r: string; s: string } {
     const clean = removeHexPrefix(sig);
     return {
         v: parseInt(clean.slice(0, 2), 16),
@@ -44,14 +45,27 @@ function verusAddressToEth(addr: string): string {
 }
 
 /**
- * ABI-encode signature data for the contract, matching the original
- * `encodeSignatures` from utils.js.
+ * ABI-encode signature data for the contract.
  *
- * Encodes: { _vs: uint8[], _rs: bytes32[], _ss: bytes32[], blockheights: uint32[], notaryAddress: address[] }
- * Then strips the first 32-byte offset (64 hex chars + 0x prefix = slice(66))
- * so `abi.decode` in the contract receives the correct input.
+ * Encodes five parameters: _vs uint8[], _rs bytes32[], _ss bytes32[],
+ * blockheights uint32[], notaryAddress address[].
+ *
+ * The legacy implementation (utils.js) encodes these as a *single dynamic
+ * struct* with web3's `abi.encodeParameter({data: {...}})`. ABI-encoding one
+ * dynamic parameter emits a leading offset word pointing at the struct body,
+ * which the contract's `abi.decode` does not expect — so the legacy strips
+ * that word before sending.
+ *
+ * ethers' AbiCoder.encode takes a *list of parameters* and emits no such
+ * wrapper: the head is already the five array offsets. There is nothing to
+ * strip, and stripping anyway removes the first array's offset and leaves the
+ * remaining four pointing 32 bytes past their data.
+ *
+ * Confirmed against a setLatestData transaction the deployed contract
+ * accepted: its blob's head is 0xa0 0x160 0x220 0x2e0 0x3a0 — five words,
+ * no wrapper. See tests/golden/fixtures/real-notarization-sepolia.json.
  */
-function encodeSignatures(
+export function encodeSignatures(
     signatures: Record<string, { signatures: string[]; blockheight: number }>,
 ): string {
     const sigKeys = Object.keys(signatures);
@@ -62,22 +76,24 @@ function encodeSignatures(
     const notaryAddresses: string[] = [];
 
     for (const key of sigKeys) {
-        const split = splitSignature(signatures[key].signatures[0]);
+        const signature = signatures[key];
+        const first = signature?.signatures[0];
+        if (!signature || first === undefined) {
+            throw new Error(`Notary ${key} has no signature to encode`);
+        }
+        const split = splitSignature(first);
         vs.push(split.v);
         rs.push(split.r);
         ss.push(split.s);
-        blockheights.push(signatures[key].blockheight);
+        blockheights.push(signature.blockheight);
         notaryAddresses.push(verusAddressToEth(key));
     }
 
     const abiCoder = ethers.AbiCoder.defaultAbiCoder();
-    const data = abiCoder.encode(
+    return abiCoder.encode(
         ['uint8[]', 'bytes32[]', 'bytes32[]', 'uint32[]', 'address[]'],
         [vs, rs, ss, blockheights, notaryAddresses],
     );
-
-    // Remove first 32 bytes offset (same as original: "0x" + data.slice(66))
-    return '0x' + data.slice(66);
 }
 
 export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown> {
@@ -98,6 +114,13 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
             throw new Error('submitacceptednotarization requires [notarization, evidenceObj]');
         }
 
+        // Operator brake, checked before anything is signed. The legacy blocks
+        // this path on `noaccount || spendDisabled` (ethInteractor.js:1587).
+        // Note --no-imports does NOT gate notarizations, matching the legacy.
+        if (this.deps.policy.submissionsDisabled) {
+            return { error: true, message: 'Submissions disabled (nowitnesssubmissions)' };
+        }
+
         // Check wallet is available
         try {
             this.deps.provider.getWallet();
@@ -105,9 +128,24 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
             return { error: true, message: 'No wallet configured — cannot submit notarizations' };
         }
 
-        const notarizationObj = params[0] as Record<string, unknown>;
+        // Skip if one of ours is already in the mempool. Checked before any
+        // serialisation or signature work, since the result is discarded
+        // either way. Without this a daemon retry becomes a second live
+        // transaction: the nonce manager gives it its own nonce, so it no
+        // longer replaces the first — it mines alongside it and reverts.
+        const pendingDelegator = await this.deps.contracts.getDelegator().getAddress();
+        if (await this.deps.provider.hasPendingTransactionTo(pendingDelegator)) {
+            return { error: true, message: 'A notarization is already pending' };
+        }
+
+        const notarizationObj = params[0] as INotarization;
         const evidenceObj = params[1] as {
-            evidence: { chainobjects: Array<{ vdxftype: string; value: { signatures: Record<string, unknown> } }> };
+            evidence: {
+                chainobjects: Array<{
+                    vdxftype: string;
+                    value: { signatures: Record<string, unknown> };
+                }>;
+            };
             output: { txid: string; voutnum: number };
         };
 
@@ -120,7 +158,10 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
             if (obj.vdxftype === SIG_VDXF_TYPE) {
                 const sigKeys = Object.keys(obj.value.signatures);
                 for (const key of sigKeys) {
-                    signatures[key] = obj.value.signatures[key] as { signatures: string[]; blockheight: number };
+                    signatures[key] = obj.value.signatures[key] as {
+                        signatures: string[];
+                        blockheight: number;
+                    };
                 }
             }
         }
@@ -131,7 +172,7 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
 
         // 3. Check duplicate
         const txidObj = evidenceObj.output;
-        const lastTxid = this.deps.cache.api.get<string>('lastNotarizationTxid');
+        const lastTxid = this.deps.cache.submissions.get<string>('lastNotarizationTxid');
         if (lastTxid && lastTxid === txidObj.txid) {
             return '0';
         }
@@ -145,7 +186,10 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
 
             // Static call to test for revert
             await delegator.setLatestData.staticCall(
-                serialized, txid, txidObj.voutnum, abiencodedSigData,
+                serialized,
+                txid,
+                txidObj.voutnum,
+                abiencodedSigData,
             );
 
             // Submit actual transaction
@@ -156,7 +200,7 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
                 { gasLimit: BigInt(NOTARIZATION_MAX_GAS) },
             );
 
-            this.deps.cache.api.set('lastNotarizationTxid', txidObj.txid);
+            this.deps.cache.submissions.set('lastNotarizationTxid', txidObj.txid);
             return { txid: result.hash };
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);

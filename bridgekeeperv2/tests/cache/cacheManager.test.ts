@@ -2,7 +2,7 @@
  * CacheManager unit tests.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CacheManager } from '../../src/cache/CacheManager';
 
 describe('CacheManager', () => {
@@ -77,5 +77,51 @@ describe('CacheManager', () => {
 
         expect(cache.get('test', 'k1')).toBeNull();
         expect(cache.get('test', 'k2')).toBe('v2');
+    });
+});
+
+describe('CacheManager bounds and stores', () => {
+    it('evicts the oldest entries instead of growing without bound', () => {
+        // The live keys — JSON.stringify(params), `proofroot-<height>` — are
+        // unique per call, so nothing is ever re-read and lazy expiry never
+        // fires. Without a cap the map grew for the process lifetime.
+        const cache = new CacheManager({ maxEntriesPerStore: 10 });
+        for (let i = 0; i < 50; i++) cache.set('api', `key-${i}`, i);
+
+        expect(cache.size).toBe(10);
+        expect(cache.get('api', 'key-0')).toBeNull();
+        expect(cache.get('api', 'key-49')).toBe(49);
+    });
+
+    it('keeps submission guards out of the store that gets cleared', () => {
+        // BridgeService wipes the api store on every notarization event —
+        // precisely when a resubmission is most likely. Idempotency markers
+        // must survive that.
+        const cache = new CacheManager();
+        cache.submissions.set('lastNotarizationTxid', '0xabc');
+        cache.api.set('getInfo', { some: 'value' });
+
+        cache.clearResponseCaches();
+
+        expect(cache.submissions.get('lastNotarizationTxid')).toBe('0xabc');
+        expect(cache.api.get('getInfo')).toBeNull();
+    });
+
+    it('does not expire submission guards', () => {
+        const cache = new CacheManager({ apiTtlMs: 1 });
+        cache.submissions.set('lastSubmitImportHash', '0xdef');
+        vi.useFakeTimers();
+        vi.advanceTimersByTime(10 * 60 * 1000);
+        expect(cache.submissions.get('lastSubmitImportHash')).toBe('0xdef');
+        vi.useRealTimers();
+    });
+
+    it('stops its prune timer when asked', () => {
+        const cache = new CacheManager();
+        cache.startPruning(10);
+        cache.stopPruning();
+        // Nothing to assert beyond not leaking a handle; a live interval here
+        // would keep vitest from exiting.
+        expect(true).toBe(true);
     });
 });

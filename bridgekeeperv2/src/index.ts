@@ -13,6 +13,7 @@
 
 import { IBridgeConfig, IServerStatus, ServerStatus } from './types/common';
 import { ConfigManager } from './config/ConfigManager';
+import { validateConfFile, formatConfigProblems } from './config/validate';
 import { RpcServer } from './server/RpcServer';
 import { RpcRouter } from './server/RpcRouter';
 import { EthereumProvider } from './ethereum/EthereumProvider';
@@ -22,12 +23,33 @@ import { EventListener } from './ethereum/EventListener';
 import { BridgeService } from './bridge/BridgeService';
 import { CacheManager } from './cache/CacheManager';
 import { GLOBAL_TIME_DELTA } from './config/constants';
+import { createLogger } from './utils/logger';
+
+const log = createLogger(undefined, { component: 'keeper' });
 
 export class BridgeKeeper {
     private rpcServer: RpcServer | null = null;
     private bridgeService: BridgeService | null = null;
-    private configManager: ConfigManager | null = null;
-    private log: (...args: unknown[]) => void = () => {};
+    private cache: CacheManager | null = null;
+
+    /**
+     * Invoked once an RPC-initiated shutdown has completed, with the exit
+     * code the process should use. Injected rather than calling process.exit
+     * here, so importing this class does not give it the power to end
+     * someone else's process. The CLI supplies process.exit.
+     */
+    onShutdownComplete: (code: number) => void = () => {};
+
+    /** Run the shutdown requested over RPC and report the outcome. */
+    private async shutdownFromRpc(): Promise<void> {
+        const result = await this.stop();
+        if (result instanceof Error) {
+            log.error('shutdown requested over rpc failed', { message: result.message });
+            this.onShutdownComplete(1);
+            return;
+        }
+        this.onShutdownComplete(0);
+    }
 
     /**
      * Start the bridge keeper.
@@ -45,15 +67,20 @@ export class BridgeKeeper {
             // --- Config ---
             const configManager = new ConfigManager(config.ticker ?? 'VRSC');
             const confData = await configManager.load();
-            this.configManager = configManager;
 
-            this.log = config.consoleLog ? console.log : () => {};
-
-            // Validate essential config
-            if (!confData.ethnode || confData.ethnode === 'wss://your-eth-node-url') {
+            // Fail fast, naming the conf key. Everything below this point
+            // reports a misconfiguration as a library-internal message that
+            // never mentions the conf file.
+            if (configManager.isFreshInstall) {
                 throw new Error(
-                    'Ethereum node URL not configured. Edit the conf file and restart.',
+                    `A default configuration was created at ${configManager.confPath}. ` +
+                        'Fill in ethnode, delegatorcontractaddress and privatekey, then restart.',
                 );
+            }
+
+            const problems = validateConfFile(confData);
+            if (problems.length > 0) {
+                throw new Error(formatConfigProblems(problems, configManager.confPath));
             }
 
             // --- Ethereum layer ---
@@ -74,6 +101,10 @@ export class BridgeKeeper {
                 blockTtlMs: GLOBAL_TIME_DELTA * 5,
                 importTtlMs: GLOBAL_TIME_DELTA * 5,
             });
+            // prune() existed but had no caller, and the live keys are unique
+            // per call, so nothing was ever re-read and nothing ever expired.
+            cache.startPruning();
+            this.cache = cache;
 
             // --- Bridge service (wires handlers + Ethereum layer) ---
             const bridgeService = new BridgeService({
@@ -83,6 +114,7 @@ export class BridgeKeeper {
                 cache,
                 txSender,
                 eventListener,
+                noImports: config.noImports ?? false,
             });
 
             // Initialize: connect provider, load contracts
@@ -97,8 +129,17 @@ export class BridgeKeeper {
             router.register({
                 method: 'stop',
                 handle: async () => {
-                    // Schedule stop asynchronously so the RPC response can be sent first
-                    setTimeout(() => this.stop(), 100);
+                    // Shut down after the response has been written. The
+                    // previous 100 ms setTimeout was a race: nothing
+                    // guaranteed the response had flushed, and nothing
+                    // observed whether the shutdown succeeded.
+                    //
+                    // The process then exits. Previously stop() tore
+                    // everything down and returned, leaving a process with no
+                    // listener and no Ethereum connection that
+                    // process.stdin.resume() kept alive forever — a zombie a
+                    // supervisor reports as healthy.
+                    setTimeout(() => void this.shutdownFromRpc(), 0);
                     return { result: 'Bridgekeeper stopping...' };
                 },
             });
@@ -114,10 +155,15 @@ export class BridgeKeeper {
             await rpcServer.listen();
             this.rpcServer = rpcServer;
 
-            console.log(`Bridgekeeper started listening on port: ${configManager.rpcPort}`);
+            log.info('bridgekeeper started', {
+                port: configManager.rpcPort,
+                ticker: config.ticker ?? 'VRSC',
+            });
             return true;
         } catch (error) {
-            console.error('Failed to start Bridgekeeper:', error);
+            log.error('failed to start', {
+                message: error instanceof Error ? error.message : String(error),
+            });
             return error instanceof Error ? error : new Error(String(error));
         }
     }
@@ -128,20 +174,28 @@ export class BridgeKeeper {
      */
     async stop(): Promise<boolean | Error> {
         try {
-            if (this.bridgeService) {
-                await this.bridgeService.shutdown();
-                this.bridgeService = null;
-            }
-
+            // Stop accepting before tearing down what serves requests.
             if (this.rpcServer) {
                 await this.rpcServer.close();
                 this.rpcServer = null;
             }
 
-            console.log('Bridgekeeper stopped.');
+            if (this.bridgeService) {
+                await this.bridgeService.shutdown();
+                this.bridgeService = null;
+            }
+
+            if (this.cache) {
+                this.cache.stopPruning();
+                this.cache = null;
+            }
+
+            log.info('bridgekeeper stopped');
             return true;
         } catch (error) {
-            console.error('Error stopping Bridgekeeper:', error);
+            log.error('error while stopping', {
+                message: error instanceof Error ? error.message : String(error),
+            });
             return error instanceof Error ? error : new Error(String(error));
         }
     }

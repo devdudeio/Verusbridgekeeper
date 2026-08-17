@@ -4,6 +4,7 @@
 
 import { ethers } from 'ethers';
 import { Ticker } from '../types/common';
+import type { IDelegatorContract } from '../ethereum/delegator';
 
 /** Shared context passed to all CLI tools */
 export interface IToolContext {
@@ -57,13 +58,63 @@ export const NO_KEY_MESSAGE =
  */
 export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
     provider: ethers.WebSocketProvider;
-    delegator: ethers.Contract;
+    delegator: IDelegatorContract;
 }> {
     const abi = await import('../../abi/VerusDelegator.json');
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
-    await provider.ready;
-    const delegator = new ethers.Contract(ctx.delegatorAddress, abi.default ?? abi, provider);
+    await readyOrDestroy(provider);
+    const delegator = new ethers.Contract(
+        ctx.delegatorAddress,
+        abi.default,
+        provider,
+    ) as IDelegatorContract;
     return { provider, delegator };
+}
+
+/**
+ * Wait until a freshly built provider can answer a call.
+ *
+ * The tools used `await provider.ready`, which in ethers v6 is a boolean
+ * getter, not a promise — the await resolved immediately and a tool pointed
+ * at a dead endpoint proceeded to its first contract call before failing.
+ * Same defect, and same fix, as EthereumProvider.waitUntilReady.
+ */
+async function waitUntilReady(provider: ethers.WebSocketProvider): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            provider.getBlockNumber(),
+            new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(
+                    () => reject(new Error('Timed out connecting to the Ethereum node')),
+                    READY_TIMEOUT_MS,
+                );
+            }),
+        ]);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
+/** How long a tool waits for the node before giving up. */
+const READY_TIMEOUT_MS = 15_000;
+
+/**
+ * Wait for the node, closing the socket if it never answers.
+ *
+ * Callers destroy the provider in a `finally` around the object this module
+ * returns, so a throw from inside the builder happens before they hold it —
+ * leaving an open WebSocket that keeps the process alive with nothing driving
+ * it. Only reachable since the readiness check became able to fail at all;
+ * `await provider.ready` could not.
+ */
+async function readyOrDestroy(provider: ethers.WebSocketProvider): Promise<void> {
+    try {
+        await waitUntilReady(provider);
+    } catch (err) {
+        await provider.destroy();
+        throw err;
+    }
 }
 
 /**
@@ -75,15 +126,19 @@ export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
 export async function createToolProvider(ctx: IToolContext): Promise<{
     provider: ethers.WebSocketProvider;
     wallet: ethers.Wallet;
-    delegator: ethers.Contract;
+    delegator: IDelegatorContract;
 }> {
     if (!ctx.privateKey) {
         throw new Error(NO_KEY_MESSAGE);
     }
     const abi = await import('../../abi/VerusDelegator.json');
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
-    await provider.ready;
+    await readyOrDestroy(provider);
     const wallet = new ethers.Wallet(ctx.privateKey, provider);
-    const delegator = new ethers.Contract(ctx.delegatorAddress, abi.default ?? abi, wallet);
+    const delegator = new ethers.Contract(
+        ctx.delegatorAddress,
+        abi.default,
+        wallet,
+    ) as IDelegatorContract;
     return { provider, wallet, delegator };
 }

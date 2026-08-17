@@ -2,8 +2,6 @@
  * Configuration type definitions.
  */
 
-import { Ticker } from '../types/common';
-
 /** Parsed veth.conf file contents */
 export interface IConfFile {
     rpcuser: string;

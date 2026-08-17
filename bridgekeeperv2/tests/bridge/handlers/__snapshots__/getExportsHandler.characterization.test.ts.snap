@@ -1,0 +1,152 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GetExportsHandler (characterization) > pins the complete getexports result 1`] = `
+[
+  {
+    "exportinfo": {
+      "destinationcurrencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+      "destinationsystemid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+      "firstinput": 1,
+      "flags": 2,
+      "hashtransfers": "0de160795fdd87826b978cfbb223963834e9c8bb1f2b335762b20ad002556f7d",
+      "numinputs": 2,
+      "rewardaddress": "",
+      "sourceheightend": 1010,
+      "sourceheightstart": 1000,
+      "sourcesystemid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+      "totalamounts": [
+        {
+          "amount": "1.00000000",
+          "currency": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+        },
+        {
+          "amount": "5.00055000",
+          "currency": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+        },
+      ],
+      "totalburned": [
+        {
+          "amount": 0,
+          "currency": "0x0000000000000000000000000000000000000000",
+        },
+      ],
+      "totalfees": [
+        {
+          "amount": "0.00055000",
+          "currency": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+        },
+      ],
+      "version": 1,
+    },
+    "height": 1010,
+    "partialtransactionproof": "010301000000040403fd1402aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa53bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb11cccccccccccccccccccccccccccccccccccaa98a4ec79dac8a06cb3bfdcf5351b6576d939f0000000000000000000000000000000000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111101222222222222222222222222222222222222222222222222222222222222222233333333333333333333333333333333333333333333333333333333333333330246dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd21eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0107000000fd1a01bb29b6fbac51550f7bda924d73c8e0bc971fb1dc01fd02010100020067460c2f56774ed27eeb8685f29f6cec0b090b000de160795fdd87826b978cfbb223963834e9c8bb1f2b335762b20ad002556f7da6ef9ea235635e328124ff3429db9f9e91b64e2da6ef9ea235635e328124ff3429db9f9e91b64e2d00000100000002000000866886720167460c2f56774ed27eeb8685f29f6cec0b090b00d8d60000000000000267460c2f56774ed27eeb8685f29f6cec0b090b00d83bce1d00000000a6ef9ea235635e328124ff3429db9f9e91b64e2d00e1f50500000000010000000000000000000000000000000000000000000000000000000000cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd00000000",
+    "transfers": [
+      {
+        "currencyvalues": {
+          "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq": "1.00000000",
+        },
+        "destination": {
+          "address": "RAwSwTiomvDZjyARaMY4W5YwoTK8MVWio8",
+          "type": 2,
+        },
+        "destinationcurrencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+        "feecurrencyid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+        "fees": "0.00025000",
+        "flags": 0,
+        "version": 1,
+      },
+      {
+        "currencyvalues": {
+          "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm": "5.00000000",
+        },
+        "destination": {
+          "address": "iSi7VAMrtfKXqAYDbRVhuVSqSKihB6RLQg",
+          "type": 4,
+        },
+        "destinationcurrencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+        "exportto": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+        "feecurrencyid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+        "fees": "0.00030000",
+        "flags": 64,
+        "version": 1,
+      },
+    ],
+    "txid": "abababababababababababababababababababababababababababababababab",
+    "txoutnum": 0,
+  },
+]
+`;
+
+exports[`GetExportsHandler (characterization) > pins the exportinfo the daemon receives 1`] = `
+{
+  "destinationcurrencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+  "destinationsystemid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+  "firstinput": 1,
+  "flags": 2,
+  "hashtransfers": "0de160795fdd87826b978cfbb223963834e9c8bb1f2b335762b20ad002556f7d",
+  "numinputs": 2,
+  "rewardaddress": "",
+  "sourceheightend": 1010,
+  "sourceheightstart": 1000,
+  "sourcesystemid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+  "totalamounts": [
+    {
+      "amount": "1.00000000",
+      "currency": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+    },
+    {
+      "amount": "5.00055000",
+      "currency": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+    },
+  ],
+  "totalburned": [
+    {
+      "amount": 0,
+      "currency": "0x0000000000000000000000000000000000000000",
+    },
+  ],
+  "totalfees": [
+    {
+      "amount": "0.00055000",
+      "currency": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+    },
+  ],
+  "version": 1,
+}
+`;
+
+exports[`GetExportsHandler (characterization) > pins the outbound transfer list 1`] = `
+[
+  {
+    "currencyvalues": {
+      "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq": "1.00000000",
+    },
+    "destination": {
+      "address": "RAwSwTiomvDZjyARaMY4W5YwoTK8MVWio8",
+      "type": 2,
+    },
+    "destinationcurrencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+    "feecurrencyid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+    "fees": "0.00025000",
+    "flags": 0,
+    "version": 1,
+  },
+  {
+    "currencyvalues": {
+      "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm": "5.00000000",
+    },
+    "destination": {
+      "address": "iSi7VAMrtfKXqAYDbRVhuVSqSKihB6RLQg",
+      "type": 4,
+    },
+    "destinationcurrencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+    "exportto": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+    "feecurrencyid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+    "fees": "0.00030000",
+    "flags": 64,
+    "version": 1,
+  },
+]
+`;
+
+exports[`GetExportsHandler (characterization) > pins the serialized partialtransactionproof hex 1`] = `"010301000000040403fd1402aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa53bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb11cccccccccccccccccccccccccccccccccccaa98a4ec79dac8a06cb3bfdcf5351b6576d939f0000000000000000000000000000000000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111101222222222222222222222222222222222222222222222222222222222222222233333333333333333333333333333333333333333333333333333333333333330246dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd21eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0107000000fd1a01bb29b6fbac51550f7bda924d73c8e0bc971fb1dc01fd02010100020067460c2f56774ed27eeb8685f29f6cec0b090b000de160795fdd87826b978cfbb223963834e9c8bb1f2b335762b20ad002556f7da6ef9ea235635e328124ff3429db9f9e91b64e2da6ef9ea235635e328124ff3429db9f9e91b64e2d00000100000002000000866886720167460c2f56774ed27eeb8685f29f6cec0b090b00d8d60000000000000267460c2f56774ed27eeb8685f29f6cec0b090b00d83bce1d00000000a6ef9ea235635e328124ff3429db9f9e91b64e2d00e1f50500000000010000000000000000000000000000000000000000000000000000000000cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd00000000"`;

@@ -106,7 +106,14 @@ export class SendEthTool implements ICliTool {
             console.log(`TX hash: ${tx.hash}`);
 
             const receipt = await tx.wait(1, 120_000);
-            console.log(`Confirmed in block ${receipt!.blockNumber}`);
+            // wait() is declared Promise<TransactionReceipt | null>. With
+            // confirms >= 1 it rejects rather than resolving null, so this
+            // is the type being satisfied honestly rather than a case
+            // anyone has seen.
+            if (!receipt) {
+                throw new Error(`Transaction ${tx.hash} produced no receipt`);
+            }
+            console.log(`Confirmed in block ${receipt.blockNumber}`);
         } finally {
             await provider.destroy();
         }

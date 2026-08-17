@@ -9,20 +9,16 @@ import { randomBytes } from 'crypto';
 import { Ticker } from '../types/common';
 import { IConfFile } from './types';
 import { getConfFilePath, getVerusConfPath } from './paths';
-import { CHAIN_CONFIG } from './constants';
+import { ETHNODE_PLACEHOLDER } from './validate';
+import * as ini from 'ini';
+import { createLogger } from '../utils/logger';
 
-/** Lazy-loaded ini module (ESM-only since v5) */
-let _ini: typeof import('ini') | null = null;
-async function getIni(): Promise<typeof import('ini')> {
-    if (!_ini) {
-        _ini = await import('ini');
-    }
-    return _ini;
-}
+const log = createLogger(undefined, { component: 'config' });
 
 export class ConfigManager {
     private _ticker: Ticker;
     private _config: IConfFile | null = null;
+    private _wroteDefaults = false;
 
     constructor(ticker: Ticker) {
         this._ticker = ticker;
@@ -30,6 +26,23 @@ export class ConfigManager {
 
     get ticker(): Ticker {
         return this._ticker;
+    }
+
+    /** Path of the conf file this manager reads and writes. */
+    get confPath(): string {
+        return path.normalize(getConfFilePath(this._ticker));
+    }
+
+    /**
+     * True when load() found no conf file and wrote a template.
+     *
+     * The startup path needs this to stop before connecting. It used to
+     * detect a fresh install by comparing `ethnode` against the placeholder
+     * literal, hard-coded a second time in index.ts — so changing the
+     * placeholder would have disabled the guard.
+     */
+    get isFreshInstall(): boolean {
+        return this._wroteDefaults;
     }
 
     get config(): IConfFile {
@@ -76,9 +89,10 @@ export class ConfigManager {
         const confPath = getConfFilePath(this._ticker);
         const confDir = path.dirname(confPath);
 
-        // Ensure directory exists
+        // Ensure directory exists. 0700 because the file inside it holds a
+        // private key.
         if (!fs.existsSync(confDir)) {
-            fs.mkdirSync(confDir, { recursive: true });
+            fs.mkdirSync(confDir, { recursive: true, mode: 0o700 });
         }
 
         // Read existing file or create defaults
@@ -92,15 +106,17 @@ export class ConfigManager {
         }
 
         if (data.length > 0) {
-            console.log(`Config file found at: ${confPath}`);
+            log.info('config loaded', { path: confPath });
             const parsed = await this.parseConfFile(data);
             this._config = parsed;
         } else {
             // Write defaults and instruct user to configure
             const defaults = this.getDefaults();
             this.writeConfFile(confPath, defaults);
-            console.log(`Default config created at: ${path.normalize(confPath)}`);
-            console.log('Please update the config file with your settings and restart.');
+            this._wroteDefaults = true;
+            log.warn('default config created; edit it and restart', {
+                path: path.normalize(confPath),
+            });
             this._config = defaults;
         }
 
@@ -109,19 +125,18 @@ export class ConfigManager {
 
     /** Parse a veth.conf-style ini file into typed config */
     private async parseConfFile(data: string): Promise<IConfFile> {
-        const ini = await getIni();
         const config = ini.parse(data);
 
         return {
-            rpcuser: config.rpcuser || '',
-            rpcpassword: config.rpcpassword || '',
-            rpcport: config.rpcport || (this._ticker === 'VRSCTEST' ? '8002' : '8000'),
-            rpchost: config.rpchost || '127.0.0.1',
-            rpcallowip: config.rpcallowip || '127.0.0.1',
-            ethnode: config.ethnode || '',
-            delegatorcontractaddress: config.delegatorcontractaddress || '',
-            privatekey: config.privatekey || '',
-            nowitnesssubmissions: config.nowitnesssubmissions,
+            rpcuser: config['rpcuser'] || '',
+            rpcpassword: config['rpcpassword'] || '',
+            rpcport: config['rpcport'] || (this._ticker === 'VRSCTEST' ? '8002' : '8000'),
+            rpchost: config['rpchost'] || '127.0.0.1',
+            rpcallowip: config['rpcallowip'] || '127.0.0.1',
+            ethnode: config['ethnode'] || '',
+            delegatorcontractaddress: config['delegatorcontractaddress'] || '',
+            privatekey: config['privatekey'] || '',
+            nowitnesssubmissions: config['nowitnesssubmissions'],
         };
     }
 
@@ -133,25 +148,44 @@ export class ConfigManager {
             rpcport: this._ticker === 'VRSCTEST' ? '8002' : '8000',
             rpchost: '127.0.0.1',
             rpcallowip: '127.0.0.1',
-            ethnode: 'wss://your-eth-node-url',
+            ethnode: ETHNODE_PLACEHOLDER,
             delegatorcontractaddress: '',
             privatekey: '',
         };
     }
 
-    /** Write config to a conf file in key=value format */
+    /**
+     * Write the conf file.
+     *
+     * This file holds the Ethereum private key and the RPC password, so it is
+     * created 0600 in a 0700 directory. It was previously written with the
+     * default umask — 0644 in a 0755 directory on a normal system, i.e.
+     * world-readable.
+     *
+     * Serialisation goes through ini.stringify rather than string
+     * concatenation: the hand-rolled `${key}=${value}` produced a corrupt
+     * file for any value containing a newline or an equals sign.
+     *
+     * The write is atomic (temp file plus rename) so an interrupted write
+     * cannot truncate an existing config and lose the key.
+     */
     private writeConfFile(filePath: string, config: IConfFile): void {
         const dir = path.dirname(filePath);
         if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
+            fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
         }
 
-        const lines = Object.entries(config)
-            .filter(([_, value]) => value !== undefined)
-            .map(([key, value]) => `${key}=${value}`)
-            .join('\n');
+        const defined = Object.fromEntries(
+            Object.entries(config).filter(([, value]) => value !== undefined),
+        );
 
-        fs.writeFileSync(filePath, lines + '\n', 'utf8');
+        const tmpPath = `${filePath}.${process.pid}.tmp`;
+        fs.writeFileSync(tmpPath, ini.stringify(defined), { encoding: 'utf8', mode: 0o600 });
+        fs.renameSync(tmpPath, filePath);
+
+        // rename preserves the temp file's mode, but an existing file being
+        // replaced may have had looser permissions; make it explicit.
+        fs.chmodSync(filePath, 0o600);
     }
 
     /** Update specific config values and persist */
@@ -175,12 +209,11 @@ export class ConfigManager {
             throw new Error('No data in Verus conf file');
         }
 
-        const ini = await getIni();
         const config = ini.parse(data);
         return {
-            rpcuser: config.rpcuser,
-            rpcpassword: config.rpcpassword,
-            rpcport: config.rpcport,
+            rpcuser: config['rpcuser'],
+            rpcpassword: config['rpcpassword'],
+            rpcport: config['rpcport'],
         };
     }
 }

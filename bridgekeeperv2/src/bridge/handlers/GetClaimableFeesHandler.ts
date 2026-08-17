@@ -6,19 +6,12 @@
  * `claimableFees` method. Returns the fees as a Verus-float string keyed by address.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
+import { uint64ToVerusFloat } from '../../serialization/primitives';
 
 /** Convert a uint64 satoshi value to a "X.XXXXXXXX" Verus-float string. */
-function uint64ToVerusFloat(sats: bigint): string {
-    const SATS = 100000000n;
-    const whole = sats / SATS;
-    let frac = (sats < 0n ? -(sats % SATS) : sats % SATS).toString();
-    while (frac.length < 8) frac = '0' + frac;
-    return `${sats < 0n ? '-' : ''}${whole}.${frac}`;
-}
-
 export class GetClaimableFeesHandler implements IRpcHandler<unknown[], unknown> {
     readonly method = 'getclaimablefees';
     private deps: IHandlerDependencies;
@@ -45,7 +38,7 @@ export class GetClaimableFeesHandler implements IRpcHandler<unknown[], unknown> 
 
         // Format as Verus key: 0x + padLeft(0c14 + rawAddress, 64)
         const raw = removeHexPrefix(address);
-        const formattedAddress = '0x' + (`0c14${raw}`).padStart(64, '0');
+        const formattedAddress = '0x' + `0c14${raw}`.padStart(64, '0');
 
         const delegator = this.deps.contracts.getDelegatorReadOnly();
         const feesSats: bigint = await delegator.claimableFees(formattedAddress);

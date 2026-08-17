@@ -9,8 +9,16 @@
 
 import { ethers } from 'ethers';
 import { randomBytes } from 'crypto';
-import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import {
+    ICliTool,
+    IToolContext,
+    ToolCategory,
+    createReadOnlyProvider,
+    createToolProvider,
+    NO_KEY_MESSAGE,
+} from '../types';
 import { ContractType } from '../../config/constants';
+import type { IDelegatorContract } from '../../ethereum/delegator';
 
 const TYPE_CONTRACT = 1;
 const MAX_GAS = 6_000_000;
@@ -31,7 +39,10 @@ export class UpgradeTool implements ICliTool {
         '',
         'Contract types:',
         ...Object.entries(ContractType)
-            .filter(([, v]) => typeof v === 'number' && (v as number) < (ContractType.LastIndex as number))
+            .filter(
+                ([, v]) =>
+                    typeof v === 'number' && (v as number) < (ContractType.LastIndex as number),
+            )
             .map(([name, idx]) => `  ${idx} = ${name}`),
     ].join('\n');
 
@@ -45,7 +56,10 @@ export class UpgradeTool implements ICliTool {
                 name: 'action',
                 message: 'Select upgrade action:',
                 choices: [
-                    { name: 'Get Contract Hash — compute hash for a proposed upgrade', value: 'hash' },
+                    {
+                        name: 'Get Contract Hash — compute hash for a proposed upgrade',
+                        value: 'hash',
+                    },
                     { name: 'Upgrade Contracts — submit upgrade with salt', value: 'upgrade' },
                     { name: 'Count Votes       — tally rolling upgrade votes', value: 'votes' },
                 ],
@@ -58,9 +72,9 @@ export class UpgradeTool implements ICliTool {
                 console.log(chalk.yellow('\u26A0 ' + NO_KEY_MESSAGE));
                 return;
             }
-            const { provider, wallet, delegator } = await createToolProvider(ctx);
+            const { provider, delegator } = await createToolProvider(ctx);
             try {
-                await this.upgradeContracts(delegator, wallet, provider, inquirer, chalk);
+                await this.upgradeContracts(delegator, inquirer, chalk);
             } finally {
                 await provider.destroy();
             }
@@ -73,7 +87,7 @@ export class UpgradeTool implements ICliTool {
         try {
             switch (action) {
                 case 'hash':
-                    await this.getContractHash(delegator, provider, inquirer, chalk);
+                    await this.getContractHash(delegator, inquirer, chalk);
                     break;
                 case 'votes':
                     await this.countVotes(delegator, chalk);
@@ -86,8 +100,7 @@ export class UpgradeTool implements ICliTool {
 
     /** Compute the keccak256 hash of a proposed contract upgrade */
     private async getContractHash(
-        delegator: ethers.Contract,
-        provider: ethers.WebSocketProvider,
+        delegator: IDelegatorContract,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -138,7 +151,13 @@ export class UpgradeTool implements ICliTool {
 
         let contractsHex = Buffer.alloc(0);
         for (let i = 0; i < NUM_SUB_CONTRACTS; i++) {
-            contractsHex = Buffer.concat([contractsHex, Buffer.from(contracts[i].slice(2), 'hex')]);
+            const address = contracts[i];
+            if (address === undefined) {
+                throw new Error(
+                    `Expected ${NUM_SUB_CONTRACTS} sub-contracts, got ${contracts.length}`,
+                );
+            }
+            contractsHex = Buffer.concat([contractsHex, Buffer.from(address.slice(2), 'hex')]);
         }
 
         const serialized = Buffer.concat([contractsHex, outBuffer, salt]);
@@ -153,9 +172,7 @@ export class UpgradeTool implements ICliTool {
 
     /** Submit a contract upgrade transaction */
     private async upgradeContracts(
-        delegator: ethers.Contract,
-        wallet: ethers.Wallet,
-        provider: ethers.WebSocketProvider,
+        delegator: IDelegatorContract,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -208,23 +225,27 @@ export class UpgradeTool implements ICliTool {
         const typeName = ContractType[contractType] ?? `Unknown(${contractType})`;
 
         console.log('');
-        console.log(`New contract: ${chalk.cyan(answers.contractAddress)} — Type: ${chalk.yellow(typeName)}`);
+        console.log(
+            `New contract: ${chalk.cyan(answers.contractAddress)} — Type: ${chalk.yellow(typeName)}`,
+        );
         console.log(`Salt: ${chalk.dim(salt)}`);
 
         // Encode the upgrade tuple
         const coder = ethers.AbiCoder.defaultAbiCoder();
         const upgradeTuple = coder.encode(
             ['tuple(uint8,bytes32,bytes32,address[],uint8,bytes32,address,uint32)'],
-            [[
-                0,                              // _vs placeholder
-                ethers.ZeroHash,                // _rs placeholder
-                ethers.ZeroHash,                // _ss placeholder
-                contracts,                      // contracts array
-                TYPE_CONTRACT,                  // upgrade type
-                salt,                           // salt
-                ethers.ZeroAddress,             // notarizerID placeholder
-                0,                              // unused
-            ]],
+            [
+                [
+                    0, // _vs placeholder
+                    ethers.ZeroHash, // _rs placeholder
+                    ethers.ZeroHash, // _ss placeholder
+                    contracts, // contracts array
+                    TYPE_CONTRACT, // upgrade type
+                    salt, // salt
+                    ethers.ZeroAddress, // notarizerID placeholder
+                    0, // unused
+                ],
+            ],
         );
 
         const { confirm } = await inquirer.prompt([
@@ -250,12 +271,18 @@ export class UpgradeTool implements ICliTool {
         console.log(`TX hash: ${tx.hash}`);
 
         const receipt = await tx.wait(1, 120_000);
+        // wait() resolves null when the transaction is replaced or dropped
+        // before it confirms. Printing "Confirmed in block undefined" would
+        // report success for something that never landed.
+        if (!receipt) {
+            throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+        }
         console.log(`Confirmed in block ${receipt.blockNumber}`);
     }
 
     /** Count rolling upgrade votes from the contract */
     private async countVotes(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
         console.log('Reading votes...');

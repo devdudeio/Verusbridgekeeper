@@ -8,7 +8,7 @@
  * Results are cached for 60 s.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 import { LIF, getChainConfig } from '../../config/constants';
@@ -22,6 +22,13 @@ function reverseBytes(hex: string): string {
 /** The fixed bytes32 key for querying last import TXID */
 const SUBMIT_IMPORTS_LAST_TXID =
     '0x00000000000000000000000037256eef64a0bf17344bcb0cbfcde4bea6746347';
+
+/**
+ * Deployment whose last import txid must be read from the contract rather
+ * than assumed. The legacy special-cases exactly this address
+ * (ethInteractor.js:1706); everywhere else the fixed key above is correct.
+ */
+const DELEGATOR_WITH_DYNAMIC_LAST_TXID = '0x85a7dE2278E52327471e174AeeB280cdFdC6A68a';
 
 /** Cache key and TTL */
 const CACHE_KEY = 'lastImportFrom';
@@ -50,8 +57,18 @@ export class GetLastImportFromHandler implements IRpcHandler<unknown[], unknown>
             const chainConfig = getChainConfig(ticker);
             const ethSystemId = chainConfig.vethCurrencyId;
 
+            // Which import to ask about. On one deployment the txid is not
+            // the fixed key but has to be read from the contract; querying
+            // the constant there returns a different import than the daemon
+            // is asking about.
+            let lastImportTxid = SUBMIT_IMPORTS_LAST_TXID;
+            const delegatorAddress = await delegator.getAddress();
+            if (delegatorAddress.toLowerCase() === DELEGATOR_WITH_DYNAMIC_LAST_TXID.toLowerCase()) {
+                lastImportTxid = await delegator.lastTxIdImport();
+            }
+
             // Get last import info from contract
-            const lastImportInfo = await delegator.lastImportInfo(SUBMIT_IMPORTS_LAST_TXID);
+            const lastImportInfo = await delegator.lastImportInfo(lastImportTxid);
 
             // Build lastimport object
             const lastimport: Record<string, unknown> = {
@@ -78,9 +95,8 @@ export class GetLastImportFromHandler implements IRpcHandler<unknown[], unknown>
                 const nPos = lengthMod === 0 ? LIF.NPOS : LIF.NPOS_VRSCTEST;
                 const txidPos = LIF.TXIDPOS;
 
-                const txid = '0x' + reverseBytes(
-                    forksData.substring(txidPos, txidPos + LIF.BYTES32SIZE),
-                );
+                const txid =
+                    '0x' + reverseBytes(forksData.substring(txidPos, txidPos + LIF.BYTES32SIZE));
                 const n = parseInt(forksData.substring(nPos, nPos + 8), LIF.HEX);
 
                 lastconfirmedutxo = {

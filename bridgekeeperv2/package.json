@@ -8,36 +8,41 @@
     "start": "ts-node src/cli.ts start",
     "start:prod": "node dist/cli.js start",
     "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "verify": "npm run typecheck && npm run format:check && npm run lint && npm test",
     "tools": "ts-node src/cli.ts tools",
-    "lint": "eslint src/",
-    "lint:fix": "eslint src/ --fix",
+    "lint": "eslint src/ tests/ --max-warnings 0",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "lint:fix": "eslint src/ tests/ --fix",
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "test:watch": "vitest"
   },
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "bn.js": "^5.2.1",
     "boxen": "^8.0.1",
     "chalk": "^5.3.0",
     "commander": "^14.0.3",
     "ethers": "^6.13.0",
     "ini": "^6.0.0",
     "inquirer": "^9.2.12",
-    "verus-typescript-primitives": "github:VerusCoin/verus-typescript-primitives"
+    "verus-typescript-primitives": "git+https://github.com/VerusCoin/verus-typescript-primitives.git#30c951804228a285546a45457be57ead39d90888"
   },
   "devDependencies": {
-    "@types/bn.js": "^5.1.5",
     "@types/ini": "^4.1.1",
     "@types/inquirer": "^9.0.7",
     "@types/node": "^25.3.0",
+    "@vitest/coverage-v8": "^4.1.10",
     "eslint": "^9.0.0",
+    "prettier": "^3.9.6",
     "ts-node": "^10.9.2",
     "typescript": "^5.4.0",
     "typescript-eslint": "^8.0.0",
     "vitest": "^4.0.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.2.0"
   }
 }

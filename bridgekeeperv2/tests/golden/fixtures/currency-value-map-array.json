@@ -1,0 +1,25 @@
+{
+  "description": "Legacy util.serializeCCurrencyValueMapArray -> hex. Source: utils.js:141 (executed). Output is INDEPENDENT of input order because the legacy implementation sorts by currency hash ascending.",
+  "input_order_A_B": [
+    {
+      "currency": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+      "amount": 100000000
+    },
+    {
+      "currency": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+      "amount": 25000
+    }
+  ],
+  "input_order_B_A": [
+    {
+      "currency": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+      "amount": 25000
+    },
+    {
+      "currency": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+      "amount": 100000000
+    }
+  ],
+  "expected_hex_either_order": "0267460c2f56774ed27eeb8685f29f6cec0b090b0000e1f50500000000a6ef9ea235635e328124ff3429db9f9e91b64e2da861000000000000",
+  "expected_hex_reversed_input": "0267460c2f56774ed27eeb8685f29f6cec0b090b0000e1f50500000000a6ef9ea235635e328124ff3429db9f9e91b64e2da861000000000000"
+}

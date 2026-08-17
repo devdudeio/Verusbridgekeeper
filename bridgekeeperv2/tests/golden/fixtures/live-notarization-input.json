@@ -1,0 +1,178 @@
+{
+ "version": 2,
+ "launchcleared": true,
+ "launchconfirmed": true,
+ "launchcomplete": true,
+ "proposer": {
+  "address": "RKhfoyxi8F3KjgZ2K3mWaxkHwz9PKWNETK",
+  "type": 2
+ },
+ "currencyid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+ "notarizationheight": 11503492,
+ "currencystate": {
+  "flags": 48,
+  "version": 1,
+  "currencyid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+  "launchcurrencies": [
+   {
+    "currencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+    "weight": 0,
+    "reserves": 10,
+    "priceinreserve": 10
+   }
+  ],
+  "initialsupply": 0,
+  "emitted": 0,
+  "supply": 0,
+  "currencies": {
+   "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq": {
+    "reservein": 0,
+    "primarycurrencyin": 0,
+    "reserveout": 0,
+    "lastconversionprice": 5,
+    "viaconversionprice": 0,
+    "fees": 0,
+    "conversionfees": 0,
+    "priorweights": 0
+   }
+  },
+  "primarycurrencyfees": 0,
+  "primarycurrencyconversionfees": 0,
+  "primarycurrencyout": 0,
+  "preconvertedout": 0
+ },
+ "prevnotarizationtxid": "2a30e340db4cdfbd20778cd63125f0a9783cb722659a06ab5b0a04f7021f0100",
+ "prevnotarizationout": 1,
+ "prevheight": 11503346,
+ "hashprevcrossnotarization": "0c8d24cebe67a5fd8003f0447798630908c12fedc7513b4cd4c60086133e6d09",
+ "currencystates": [
+  {
+   "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq": {
+    "flags": 16,
+    "version": 1,
+    "currencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+    "launchcurrencies": [],
+    "initialsupply": 0,
+    "emitted": 0,
+    "supply": 0,
+    "primarycurrencyfees": 0,
+    "primarycurrencyconversionfees": 0,
+    "primarycurrencyout": 0,
+    "preconvertedout": 0
+   }
+  },
+  {
+   "iSojYsotVzXz4wh2eJriASGo6UidJDDhL2": {
+    "flags": 49,
+    "version": 1,
+    "currencyid": "iSojYsotVzXz4wh2eJriASGo6UidJDDhL2",
+    "reservecurrencies": [
+     {
+      "currencyid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+      "weight": 0.25,
+      "reserves": 46679.8676944,
+      "priceinreserve": 13.19790409
+     },
+     {
+      "currencyid": "iN9vbHXexEh6GTZ45fRoJGKTQThfbgUwMh",
+      "weight": 0.25,
+      "reserves": 25077.63581784,
+      "priceinreserve": 7.09025643
+     },
+     {
+      "currencyid": "i3WBJ7xEjTna5345D7gPnK4nKfbEBujZqL",
+      "weight": 0.25,
+      "reserves": 13.6929058,
+      "priceinreserve": 0.00387142
+     },
+     {
+      "currencyid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+      "weight": 0.25,
+      "reserves": 12.26653719,
+      "priceinreserve": 0.00346814
+     }
+    ],
+    "initialsupply": 13000,
+    "emitted": 0,
+    "supply": 14147.66083307,
+    "currencies": {
+     "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq": {
+      "reservein": 39.90031928,
+      "primarycurrencyin": 0,
+      "reserveout": 0,
+      "lastconversionprice": 13.19085161,
+      "viaconversionprice": 13.19508079,
+      "fees": 0.02019526,
+      "conversionfees": 0.01995514,
+      "priorweights": 0.25
+     },
+     "iN9vbHXexEh6GTZ45fRoJGKTQThfbgUwMh": {
+      "reservein": 0,
+      "primarycurrencyin": 0,
+      "reserveout": 0,
+      "lastconversionprice": 7.09025643,
+      "viaconversionprice": 7.0887412,
+      "fees": 0,
+      "conversionfees": 0,
+      "priorweights": 0.25
+     },
+     "i3WBJ7xEjTna5345D7gPnK4nKfbEBujZqL": {
+      "reservein": 0,
+      "primarycurrencyin": 0,
+      "reserveout": 0,
+      "lastconversionprice": 0.00387142,
+      "viaconversionprice": 0.00387059,
+      "fees": 0,
+      "conversionfees": 0,
+      "priorweights": 0.25
+     },
+     "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm": {
+      "reservein": 0,
+      "primarycurrencyin": 0,
+      "reserveout": 0.01049132,
+      "lastconversionprice": 0.00347111,
+      "viaconversionprice": 0.00346925,
+      "fees": 0,
+      "conversionfees": 0,
+      "priorweights": 0.25
+     }
+    },
+    "primarycurrencyfees": 0,
+    "primarycurrencyconversionfees": 0,
+    "primarycurrencyout": 0,
+    "preconvertedout": 0
+   }
+  }
+ ],
+ "proofroots": [
+  {
+   "version": 1,
+   "type": 2,
+   "systemid": "iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm",
+   "height": 11503492,
+   "stateroot": "2b264b75b4b0a8f41d4379a64db4a61eaa57481a76160870ee19b4cccbc5c897",
+   "blockhash": "c60fb1bd5bcad2f02ca87a5bd889e0190ef42fa53a77b18af78cb7d18802fad0",
+   "power": "0000000000000000000000000000000000000000000000000000000000000000",
+   "gasprice": 5
+  },
+  {
+   "version": 1,
+   "type": 1,
+   "systemid": "iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq",
+   "height": 1193074,
+   "stateroot": "2463b8304ebd2766d79dae61c6a73ac8d75935347f7884a116f9abd099b346f9",
+   "blockhash": "00000002f715493240bbb9bf148eed85434d3b5cc8e58e1d8e26785308c10146",
+   "power": "000000000000009d39f8333ce97751fe0000000000000000000b6326685d8263"
+  }
+ ],
+ "nodes": [
+  {
+   "networkaddress": "135.181.186.8:18842",
+   "nodeidentity": "i3UXS5QPRQGNRDDqVnyWTnmFCTHDbzmsYk"
+  },
+  {
+   "networkaddress": "[2400:8901::f03c:93ff:fe68:14af]:18842",
+   "nodeidentity": "i3UXS5QPRQGNRDDqVnyWTnmFCTHDbzmsYk"
+  }
+ ]
+}

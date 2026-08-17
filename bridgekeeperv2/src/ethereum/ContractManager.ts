@@ -9,12 +9,12 @@ import * as path from 'path';
 import { EthereumProvider } from './EthereumProvider';
 import { IDelegatorContracts } from './types';
 import { ContractType } from '../config/constants';
+import { IDelegatorContract } from './delegator';
 
 export class ContractManager {
     private provider: EthereumProvider;
     private delegatorAddress: string;
     private delegatorContract: ethers.Contract | null = null;
-    private subContracts: Map<ContractType, ethers.Contract> = new Map();
     private delegatorAbi: ethers.InterfaceAbi | null = null;
 
     constructor(provider: EthereumProvider, delegatorAddress: string) {
@@ -32,16 +32,22 @@ export class ContractManager {
         );
     }
 
-    /** Get the main delegator contract */
-    getDelegator(): ethers.Contract {
+    /**
+     * Get the main delegator contract, signer-bound.
+     *
+     * The cast is the one place the ABI's methods are named as types. ethers
+     * builds them from the ABI at runtime and types them through an index
+     * signature, so no compiler check exists to inherit — see delegator.ts.
+     */
+    getDelegator(): IDelegatorContract {
         if (!this.delegatorContract) {
             throw new Error('ContractManager not initialized. Call initialize() first.');
         }
-        return this.delegatorContract;
+        return this.delegatorContract as IDelegatorContract;
     }
 
     /** Get a read-only contract instance (connected to provider, not wallet) */
-    getDelegatorReadOnly(): ethers.Contract {
+    getDelegatorReadOnly(): IDelegatorContract {
         if (!this.delegatorAbi) {
             throw new Error('ContractManager not initialized. Call initialize() first.');
         }
@@ -49,7 +55,7 @@ export class ContractManager {
             this.delegatorAddress,
             this.delegatorAbi,
             this.provider.getProvider(),
-        );
+        ) as IDelegatorContract;
     }
 
     /** Load ABI JSON from the abi/ directory */

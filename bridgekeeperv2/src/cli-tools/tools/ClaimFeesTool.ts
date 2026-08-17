@@ -10,26 +10,19 @@
 
 import { ethers } from 'ethers';
 import { ICliTool, IToolContext, ToolCategory, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import { uint64ToVerusFloat } from '../../serialization/primitives';
 
 /** VDXF key for the notary fee pool */
 const VDXF_SYSTEM_NOTARIZATION_NOTARYFEEPOOL =
     '0x00000000000000000000000039aDf7BA6E5c91eeef476Bb4aC9417549ba0d51a';
 
 /** Empty location slot — additional fees stored here */
-const EMPTY_LOCATION =
-    '0x0100000000000000000000000000000000000000000000000000000000000000';
+const EMPTY_LOCATION = '0x0100000000000000000000000000000000000000000000000000000000000000';
 
 /**
  * Convert a wei-scale integer to a Verus 8-decimal-place float string.
  * uint64ToVerusFloat from the old utils.js — Verus uses satoshi-like 10^8 units.
  */
-function uint64ToVerusFloat(value: bigint): string {
-    const SATS = 100_000_000n;
-    const whole = value / SATS;
-    const frac = value % SATS;
-    return `${whole}.${frac.toString().padStart(8, '0')}`;
-}
-
 export class ClaimFeesTool implements ICliTool {
     readonly name = 'Claim Pool Fees';
     readonly description = 'Claim accumulated notary pool fees (ETH)';
@@ -54,7 +47,7 @@ export class ClaimFeesTool implements ICliTool {
             return;
         }
 
-        const { provider, wallet, delegator } = await createToolProvider(ctx);
+        const { provider, delegator } = await createToolProvider(ctx);
 
         try {
             // 1. Read fee pools
@@ -81,7 +74,7 @@ export class ClaimFeesTool implements ICliTool {
 
             console.log(
                 `Gas cost: ${chalk.yellow(ethers.formatEther(gasCost))} ETH ` +
-                `(gas price: ${ethers.formatUnits(gasPrice, 'gwei')} gwei)`,
+                    `(gas price: ${ethers.formatUnits(gasPrice, 'gwei')} gwei)`,
             );
 
             // 3. Confirm
@@ -105,6 +98,12 @@ export class ClaimFeesTool implements ICliTool {
             console.log(`TX hash: ${tx.hash}`);
 
             const receipt = await tx.wait(1, 120_000);
+            // wait() resolves null when the transaction is replaced or dropped
+            // before it confirms. Printing "Confirmed in block undefined" would
+            // report success for something that never landed.
+            if (!receipt) {
+                throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+            }
             console.log(`Confirmed in block ${receipt.blockNumber}`);
         } finally {
             await provider.destroy();

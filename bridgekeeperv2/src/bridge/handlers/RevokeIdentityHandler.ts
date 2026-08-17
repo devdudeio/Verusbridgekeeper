@@ -6,7 +6,7 @@
  * to detect revert, then submits the actual transaction via TransactionSender.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { NOTARIZATION_MAX_GAS } from '../../config/constants';
 
