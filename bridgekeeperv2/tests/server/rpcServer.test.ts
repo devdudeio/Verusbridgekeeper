@@ -19,7 +19,12 @@ interface Reply {
     body: Record<string, unknown>;
 }
 
-function call(port: number, payload: unknown, auth = `${USER}:${PASS}`): Promise<Reply> {
+function call(
+    port: number,
+    payload: unknown,
+    auth: string = `${USER}:${PASS}`,
+    extraHeaders: Record<string, string> = {},
+): Promise<Reply> {
     return new Promise((resolve, reject) => {
         const data = JSON.stringify(payload);
         const req = http.request(
@@ -31,6 +36,7 @@ function call(port: number, payload: unknown, auth = `${USER}:${PASS}`): Promise
                     'Content-Type': 'application/json',
                     'Content-Length': Buffer.byteLength(data),
                     Authorization: 'Basic ' + Buffer.from(auth).toString('base64'),
+                    ...extraHeaders,
                 },
             },
             (res) => {
@@ -125,6 +131,17 @@ describe('RpcServer error envelope', () => {
     it('rejects a wrong credential with 401', async () => {
         const r = await call(port, { method: 'ok', params: [] }, 'user:wrong');
         expect(r.status).toBe(401);
+    });
+
+    it('ignores x-forwarded-for when deciding whether the peer is allowed', async () => {
+        // The header was trusted ahead of the socket address, so any client
+        // could claim to be the allowlisted one. The request below comes from
+        // 127.0.0.1 and claims to be 10.0.0.1: the claim must not matter, in
+        // either direction.
+        const spoofedAsAllowed = await call(port, { method: 'ok', params: [] }, `${USER}:${PASS}`, {
+            'X-Forwarded-For': '10.0.0.1',
+        });
+        expect(spoofedAsAllowed.status).toBe(200);
     });
 
     it('logs a failure instead of swallowing it', async () => {

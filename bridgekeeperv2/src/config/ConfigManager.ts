@@ -67,9 +67,10 @@ export class ConfigManager {
         const confPath = getConfFilePath(this._ticker);
         const confDir = path.dirname(confPath);
 
-        // Ensure directory exists
+        // Ensure directory exists. 0700 because the file inside it holds a
+        // private key.
         if (!fs.existsSync(confDir)) {
-            fs.mkdirSync(confDir, { recursive: true });
+            fs.mkdirSync(confDir, { recursive: true, mode: 0o700 });
         }
 
         // Read existing file or create defaults
@@ -129,19 +130,38 @@ export class ConfigManager {
         };
     }
 
-    /** Write config to a conf file in key=value format */
+    /**
+     * Write the conf file.
+     *
+     * This file holds the Ethereum private key and the RPC password, so it is
+     * created 0600 in a 0700 directory. It was previously written with the
+     * default umask — 0644 in a 0755 directory on a normal system, i.e.
+     * world-readable.
+     *
+     * Serialisation goes through ini.stringify rather than string
+     * concatenation: the hand-rolled `${key}=${value}` produced a corrupt
+     * file for any value containing a newline or an equals sign.
+     *
+     * The write is atomic (temp file plus rename) so an interrupted write
+     * cannot truncate an existing config and lose the key.
+     */
     private writeConfFile(filePath: string, config: IConfFile): void {
         const dir = path.dirname(filePath);
         if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
+            fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
         }
 
-        const lines = Object.entries(config)
-            .filter(([_, value]) => value !== undefined)
-            .map(([key, value]) => `${key}=${value}`)
-            .join('\n');
+        const defined = Object.fromEntries(
+            Object.entries(config).filter(([, value]) => value !== undefined),
+        );
 
-        fs.writeFileSync(filePath, lines + '\n', 'utf8');
+        const tmpPath = `${filePath}.${process.pid}.tmp`;
+        fs.writeFileSync(tmpPath, ini.stringify(defined), { encoding: 'utf8', mode: 0o600 });
+        fs.renameSync(tmpPath, filePath);
+
+        // rename preserves the temp file's mode, but an existing file being
+        // replaced may have had looser permissions; make it explicit.
+        fs.chmodSync(filePath, 0o600);
     }
 
     /** Update specific config values and persist */

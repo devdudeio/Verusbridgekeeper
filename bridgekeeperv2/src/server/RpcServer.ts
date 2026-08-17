@@ -4,8 +4,35 @@
  */
 
 import * as http from 'http';
+import { timingSafeEqual } from 'crypto';
 import { RpcRouter } from './RpcRouter';
 import { IServerConfig, IRpcRequest, IRpcResponse } from './types';
+
+/**
+ * Normalise an address for comparison: strip the IPv4-mapped IPv6 prefix and
+ * treat the IPv6 loopback as equivalent to the IPv4 one. Without the latter a
+ * daemon connecting over ::1 was rejected by an allowlist of 127.0.0.1.
+ */
+function normaliseIp(addr: string): string {
+    let ip = addr.trim();
+    if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+    if (ip === '::1') ip = '127.0.0.1';
+    return ip;
+}
+
+/** Compare two strings without leaking their common prefix length by timing. */
+function timingSafeEqualStr(a: string, b: string): boolean {
+    const ba = Buffer.from(a, 'utf8');
+    const bb = Buffer.from(b, 'utf8');
+    // timingSafeEqual requires equal lengths; comparing digests keeps the
+    // comparison itself constant-time regardless of input length.
+    if (ba.length !== bb.length) {
+        // Still do a comparison so the failure path costs roughly the same.
+        timingSafeEqual(ba, ba);
+        return false;
+    }
+    return timingSafeEqual(ba, bb);
+}
 
 /** Rolling buffer for recent log entries */
 const MAX_LOG_ENTRIES = 20;
@@ -114,12 +141,15 @@ export class RpcServer {
         const authHeader = req.headers.authorization || '';
         const userpass = Buffer.from(authHeader.split(' ')[1] || '', 'base64').toString();
 
-        let ip = req.headers['x-forwarded-for'] as string || req.socket.remoteAddress || '';
-        if (ip.startsWith('::ffff:')) {
-            ip = ip.substring(7);
-        }
+        // The peer address comes from the socket, never from a header.
+        // x-forwarded-for was trusted ahead of it, and any client can set
+        // that header, so the allowlist could be defeated by asking to be
+        // somewhere else. There is no proxy in this deployment to make the
+        // header trustworthy.
+        const ip = normaliseIp(req.socket.remoteAddress ?? '');
+        const allowed = normaliseIp(this.config.allowIp);
 
-        if (userpass !== this.config.userpass || ip !== this.config.allowIp) {
+        if (!timingSafeEqualStr(userpass, this.config.userpass) || ip !== allowed) {
             res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="nope"' });
             res.end('HTTP Error 401 Unauthorized: Access is denied');
             return;

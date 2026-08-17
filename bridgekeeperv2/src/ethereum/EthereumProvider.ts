@@ -97,7 +97,17 @@ export class EthereumProvider {
         this.provider = provider;
 
         if (this.lastPrivateKey) {
-            this.wallet = new ethers.Wallet(this.lastPrivateKey, provider);
+            try {
+                this.wallet = new ethers.Wallet(this.lastPrivateKey, provider);
+            } catch {
+                // ethers embeds the offending value in its INVALID_ARGUMENT
+                // message, so letting this propagate prints the private key —
+                // or something close enough to it to matter — into the log.
+                // Never include the original error (invariant I4).
+                throw new Error(
+                    'Invalid private key in configuration: expected 32 bytes of hex',
+                );
+            }
         }
 
         // Set up auto-reconnect on WebSocket close / error

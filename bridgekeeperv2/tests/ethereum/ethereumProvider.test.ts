@@ -172,6 +172,20 @@ describe('EthereumProvider connection lifecycle', () => {
         expect(await eth.isOnline()).toBe(true);
     });
 
+    it('never puts the private key in an error message', async () => {
+        // ethers embeds the offending value in its INVALID_ARGUMENT message,
+        // so a malformed key used to be echoed verbatim into console.error.
+        const { provider } = fakeProvider({ healthy: true });
+        const eth = new EthereumProvider(
+            { url: 'ws://unused', autoReconnect: false },
+            () => provider as never,
+        );
+        const secret = 'deadbeef'.repeat(7); // wrong length, still key-shaped
+
+        await expect(eth.connect(secret)).rejects.toThrow(/Invalid private key/);
+        await expect(eth.connect(secret)).rejects.not.toThrow(new RegExp(secret));
+    });
+
     it('does not reconnect after disconnect()', async () => {
         const healthy = fakeProvider({ healthy: true });
         const dead = fakeProvider({ healthy: false });
