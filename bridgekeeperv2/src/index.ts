@@ -13,6 +13,7 @@
 
 import { IBridgeConfig, IServerStatus, ServerStatus } from './types/common';
 import { ConfigManager } from './config/ConfigManager';
+import { validateConfFile, formatConfigProblems } from './config/validate';
 import { RpcServer } from './server/RpcServer';
 import { RpcRouter } from './server/RpcRouter';
 import { EthereumProvider } from './ethereum/EthereumProvider';
@@ -69,11 +70,19 @@ export class BridgeKeeper {
             const confData = await configManager.load();
             this.configManager = configManager;
 
-            // Validate essential config
-            if (!confData.ethnode || confData.ethnode === 'wss://your-eth-node-url') {
+            // Fail fast, naming the conf key. Everything below this point
+            // reports a misconfiguration as a library-internal message that
+            // never mentions the conf file.
+            if (configManager.isFreshInstall) {
                 throw new Error(
-                    'Ethereum node URL not configured. Edit the conf file and restart.',
+                    `A default configuration was created at ${configManager.confPath}. ` +
+                        'Fill in ethnode, delegatorcontractaddress and privatekey, then restart.',
                 );
+            }
+
+            const problems = validateConfFile(confData);
+            if (problems.length > 0) {
+                throw new Error(formatConfigProblems(problems, configManager.confPath));
             }
 
             // --- Ethereum layer ---

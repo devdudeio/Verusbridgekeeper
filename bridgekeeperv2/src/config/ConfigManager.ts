@@ -9,6 +9,7 @@ import { randomBytes } from 'crypto';
 import { Ticker } from '../types/common';
 import { IConfFile } from './types';
 import { getConfFilePath, getVerusConfPath } from './paths';
+import { ETHNODE_PLACEHOLDER } from './validate';
 import * as ini from 'ini';
 import { createLogger } from '../utils/logger';
 
@@ -17,6 +18,7 @@ const log = createLogger(undefined, { component: 'config' });
 export class ConfigManager {
     private _ticker: Ticker;
     private _config: IConfFile | null = null;
+    private _wroteDefaults = false;
 
     constructor(ticker: Ticker) {
         this._ticker = ticker;
@@ -24,6 +26,23 @@ export class ConfigManager {
 
     get ticker(): Ticker {
         return this._ticker;
+    }
+
+    /** Path of the conf file this manager reads and writes. */
+    get confPath(): string {
+        return path.normalize(getConfFilePath(this._ticker));
+    }
+
+    /**
+     * True when load() found no conf file and wrote a template.
+     *
+     * The startup path needs this to stop before connecting. It used to
+     * detect a fresh install by comparing `ethnode` against the placeholder
+     * literal, hard-coded a second time in index.ts — so changing the
+     * placeholder would have disabled the guard.
+     */
+    get isFreshInstall(): boolean {
+        return this._wroteDefaults;
     }
 
     get config(): IConfFile {
@@ -94,6 +113,7 @@ export class ConfigManager {
             // Write defaults and instruct user to configure
             const defaults = this.getDefaults();
             this.writeConfFile(confPath, defaults);
+            this._wroteDefaults = true;
             log.warn('default config created; edit it and restart', { path: path.normalize(confPath) });
             this._config = defaults;
         }
@@ -126,7 +146,7 @@ export class ConfigManager {
             rpcport: this._ticker === 'VRSCTEST' ? '8002' : '8000',
             rpchost: '127.0.0.1',
             rpcallowip: '127.0.0.1',
-            ethnode: 'wss://your-eth-node-url',
+            ethnode: ETHNODE_PLACEHOLDER,
             delegatorcontractaddress: '',
             privatekey: '',
         };
