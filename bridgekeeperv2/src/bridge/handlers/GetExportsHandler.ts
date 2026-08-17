@@ -51,6 +51,9 @@ const FLAG_DEST_AUX = 64;
 const UINT160_LENGTH = 20;
 /** Destination type: register currency */
 const DEST_REGISTERCURRENCY = 6;
+/** Solidity slot of the delegator's readyExports mapping. */
+const READY_EXPORTS_SLOT = 0;
+
 /** Satoshis per coin for amount conversion */
 const SATS_PER_COIN = 100000000n;
 
@@ -189,7 +192,9 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
 
     /**
      * Get an ETH storage proof for the export at the given index.
-     * Computes the Solidity mapping storage slot and calls eth_getProof.
+     *
+     * The readyExports mapping is declared at slot 0; the key derivation and
+     * the eth_getProof call belong to the Ethereum layer.
      */
     private async getStorageProof(
         delegator: ethers.Contract,
@@ -197,21 +202,12 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
         blockHeight: number,
     ): Promise<Record<string, unknown>> {
         const delegatorAddress = await delegator.getAddress();
-
-        // Compute storage key: keccak256(abi.encode(exportIndex, 0))
-        // This is the standard Solidity mapping(uint256 => ...) at slot 0
-        const indexHex = padHex(exportIndex.toString(16), 32);
-        const slotHex = padHex('0', 32);
-        const key = ethers.keccak256('0x' + indexHex + slotHex);
-
-        const provider = this.deps.provider.getProvider();
-        const proof = await provider.send('eth_getProof', [
+        return this.deps.provider.getStorageProof(
             delegatorAddress,
-            [key],
-            '0x' + blockHeight.toString(16),
-        ]);
-
-        return proof;
+            exportIndex,
+            READY_EXPORTS_SLOT,
+            blockHeight,
+        );
     }
 
     // ── ETH Proof Serialization ─────────────────────────────────────────

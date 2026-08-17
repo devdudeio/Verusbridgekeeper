@@ -165,17 +165,11 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         const cached = this.deps.cache.block.get<Record<string, unknown>>(cacheKey);
         if (cached) return cached;
 
-        const provider = this.deps.provider.getProvider();
-        const block = await provider.getBlock(height);
-        if (!block || block.transactions.length === 0) {
-            throw new Error(`No transactions for block: ${height}`);
-        }
-
-        // Get median transaction for gas price
-        const txIndex = block.transactions.length === 1
-            ? 0
-            : Math.ceil(block.transactions.length / 2);
-        const tx = await provider.getTransaction(block.transactions[txIndex]);
+        // Median transaction of the block supplies the gas price.
+        const { block, transaction: tx } = await this.deps.provider.getBlockWithTransaction(
+            height,
+            (count) => (count === 1 ? 0 : Math.ceil(count / 2)),
+        );
         if (!tx) throw new Error(`Transaction not found at block ${height}`);
 
         const gasPriceInSats = (tx.gasPrice ?? 0n) / 10n;

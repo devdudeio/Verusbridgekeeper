@@ -55,13 +55,18 @@ describe('GetExportsHandler (characterization)', () => {
 
     it('requests the storage proof for the export start height at the range end block', async () => {
         await handler.handle(GETEXPORTS_PARAMS);
-        const send = deps.provider.getProvider().send as unknown as {
+        const getStorageProof = deps.provider.getStorageProof as unknown as {
             mock: { calls: unknown[][] };
         };
-        expect(send.mock.calls[0][0]).toBe('eth_getProof');
-        // [address, [storageKey], blockTag] — the storage key is derived from
-        // the export index, so it is pinned here as well.
-        expect(send.mock.calls[0][1]).toMatchSnapshot();
+        // (address, mappingKey, slot, blockHeight): the export start height
+        // keyed into the readyExports mapping at slot 0, proved at the end of
+        // the requested range.
+        expect(getStorageProof.mock.calls[0]).toEqual([
+            '0xcaa98a4ec79dac8a06cb3bfdcf5351b6576d939f',
+            1000,
+            0,
+            1010,
+        ]);
     });
 
     it('rejects a chainname that is not the configured Verus system id', async () => {
@@ -88,12 +93,12 @@ describe('GetExportsHandler (characterization)', () => {
         const result = await handler.handle(['iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq', '1000', '1010']);
         expect(result).toHaveLength(1);
 
-        const send = deps.provider.getProvider().send as unknown as {
+        const getStorageProof = deps.provider.getStorageProof as unknown as {
             mock: { calls: unknown[][] };
         };
-        expect(send.mock.calls[0][1]).toEqual(
-            expect.arrayContaining([expect.stringMatching(/^0x3f2$/)]),
-        );
+        // 1000 and 1010 as numbers, not the strings that were passed in.
+        expect(getStorageProof.mock.calls[0][1]).toBe(1000);
+        expect(getStorageProof.mock.calls[0][3]).toBe(1010);
     });
 
     it('rejects a range whose end is below its start', async () => {

@@ -62,10 +62,9 @@ describe('GetBestProofRootHandler response shape', () => {
         // Returning false told the daemon "this candidate is invalid" when
         // the truth was "the node did not answer", so a provider hiccup could
         // make every candidate look invalid.
-        const ethProvider = deps.provider.getProvider() as unknown as {
-            getBlock: { mockRejectedValue: (e: Error) => void };
-        };
-        ethProvider.getBlock.mockRejectedValue(new Error('connection lost'));
+        (deps.provider.getBlockWithTransaction as unknown as {
+            mockRejectedValue: (e: Error) => void;
+        }).mockRejectedValue(new Error('connection lost'));
 
         await expect(
             handler.handle([

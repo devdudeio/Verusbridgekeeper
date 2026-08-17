@@ -7,6 +7,7 @@
 import { ethers } from 'ethers';
 import { IProviderOptions } from './types';
 import { createLogger } from '../utils/logger';
+import { padHex } from '../utils/hex';
 
 const log = createLogger(undefined, { component: 'ethereum' });
 
@@ -228,6 +229,58 @@ export class EthereumProvider {
     /** Get the latest block */
     async getBlock(tag: string | number = 'latest'): Promise<ethers.Block | null> {
         return this.getProvider().getBlock(tag);
+    }
+
+    /**
+     * Fetch a Merkle-Patricia storage proof for one slot of a contract.
+     *
+     * The storage key derivation lives here rather than in a handler: it is
+     * knowledge about how Ethereum lays out a `mapping(uint256 => ...)`, not
+     * about cross-chain exports. Handlers previously reached through
+     * getProvider() to issue eth_getProof themselves, which is a large part
+     * of why the export path could not be driven without an ethers-shaped
+     * double.
+     */
+    async getStorageProof(
+        address: string,
+        mappingKey: number,
+        slot: number,
+        blockHeight: number,
+    ): Promise<Record<string, unknown>> {
+        // keccak256(abi.encode(key, slot)) - the standard layout for a
+        // mapping declared at `slot`.
+        const keyHex = padHex(mappingKey.toString(16), 32);
+        const slotHex = padHex(slot.toString(16), 32);
+        const storageKey = ethers.keccak256('0x' + keyHex + slotHex);
+
+        return (await this.getProvider().send('eth_getProof', [
+            address,
+            [storageKey],
+            '0x' + blockHeight.toString(16),
+        ])) as Record<string, unknown>;
+    }
+
+    /**
+     * Fetch a block together with one of its transactions, chosen by index.
+     * Backs the gas price that goes into a proof root.
+     */
+    async getBlockWithTransaction(
+        height: number,
+        pick: (count: number) => number,
+    ): Promise<{ block: ethers.Block; transaction: ethers.TransactionResponse }> {
+        const provider = this.getProvider();
+        const block = await provider.getBlock(height);
+        if (!block || block.transactions.length === 0) {
+            throw new Error(`No transactions for block: ${height}`);
+        }
+
+        const transaction = await provider.getTransaction(
+            block.transactions[pick(block.transactions.length)],
+        );
+        if (!transaction) {
+            throw new Error(`No transaction found in block: ${height}`);
+        }
+        return { block, transaction };
     }
 
     /**

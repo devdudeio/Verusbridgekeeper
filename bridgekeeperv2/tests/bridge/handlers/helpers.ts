@@ -46,6 +46,19 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
         isOnline: vi.fn().mockResolvedValue(true),
         // No transaction of ours in the mempool unless a test says otherwise.
         hasPendingTransactionTo: vi.fn().mockResolvedValue(false),
+        // Intent-shaped API: handlers no longer reach through getProvider()
+        // to issue their own JSON-RPC.
+        getStorageProof: vi.fn().mockResolvedValue(ETH_PROOF),
+        getBlockWithTransaction: vi.fn().mockResolvedValue({
+            block: {
+                number: 100,
+                stateRoot: '0x' + 'ab'.repeat(32),
+                hash: '0x' + 'cd'.repeat(32),
+                difficulty: 0n,
+                transactions: ['0x1234'],
+            },
+            transaction: { gasPrice: 100000000000n },
+        }),
         getWallet: vi.fn().mockReturnValue({ address: '0x1234567890abcdef1234567890abcdef12345678' }),
     } as any;
 
