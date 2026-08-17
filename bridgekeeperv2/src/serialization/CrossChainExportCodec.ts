@@ -321,8 +321,17 @@ export function serializeCrossChainExport(cce: IRawCrossChainExport): Buffer {
     parts.push(serializeCurrencyValueMapArray(cce.totalamounts));
 
     // totalburned (compactSize(1) + single CCurrencyValueMap)
+    //
+    // The count is written as a literal 1, so an empty totalburned would
+    // claim an entry that is not there and desynchronise every field after
+    // it. The previous code indexed [0] regardless and handed undefined to
+    // the serializer, which threw with a property-access message.
+    const totalburned = cce.totalburned[0];
+    if (!totalburned) {
+        throw new Error('Cross-chain export has no totalburned entry to serialize');
+    }
     parts.push(writeCompactSize(1));
-    parts.push(serializeSingleCurrencyValueMap(cce.totalburned[0]));
+    parts.push(serializeSingleCurrencyValueMap(totalburned));
 
     // empty reserve transfers (compactSize(0))
     parts.push(Buffer.from([0x00]));

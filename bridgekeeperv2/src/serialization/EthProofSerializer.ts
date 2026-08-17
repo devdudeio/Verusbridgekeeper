@@ -82,8 +82,14 @@ export function serializeEthFullProof(ethProof: Record<string, unknown>): Buffer
     const storageHash = ethProof.storageHash as string;
     parts.push(Buffer.from(removeHexPrefix(storageHash), 'hex'));
 
-    // Storage proof (first entry only)
+    // Storage proof (first entry only). eth_getProof returns one entry per
+    // requested key and the caller requests exactly one; an empty array means
+    // the node answered something else, which is worth saying rather than
+    // failing on a property of undefined.
     const storageProof = (ethProof.storageProof as Array<Record<string, unknown>>)[0];
+    if (!storageProof) {
+        throw new Error('eth_getProof returned no storageProof entry');
+    }
     const storageKey = removeHexPrefix(storageProof.key as string);
     parts.push(Buffer.from(padHex(storageKey, 32), 'hex'));
     parts.push(serializeProofArray(storageProof.proof as string[]));

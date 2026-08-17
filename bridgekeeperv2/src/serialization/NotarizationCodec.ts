@@ -151,10 +151,13 @@ function serializeIntArray(
     bits: number,
 ): Buffer {
     if (!currencies) return Buffer.alloc(1);
-    const keys = Object.keys(currencies);
-    let out = writeCompactSize(keys.length);
-    for (const k of keys) {
-        out = Buffer.concat([out, writeUInt(convertToInt64(currencies[k][field] as string | number), bits)]);
+    const entries = Object.entries(currencies);
+    let out = writeCompactSize(entries.length);
+    for (const [, currency] of entries) {
+        out = Buffer.concat([
+            out,
+            writeUInt(convertToInt64(currency[field] as string | number), bits),
+        ]);
     }
     return out;
 }
@@ -222,8 +225,11 @@ function serializeCoinbaseCurrencyStates(states: unknown): Buffer {
             // Array format: each item is { iAddr: stateObj }. The map key is
             // NOT written — see the note above serializeCProofRootArray. The
             // currency state carries its own currencyid anyway.
-            const keys = Object.keys(item);
-            stateObj = item[keys[0]] as Record<string, unknown>;
+            const key = Object.keys(item)[0];
+            if (key === undefined) {
+                throw new Error('Currency state entry has no currency id key');
+            }
+            stateObj = item[key] as Record<string, unknown>;
         } else {
             stateObj = item;
         }
@@ -546,25 +552,36 @@ function deserializeCurrenciesMap(
         result[item.currencyid] = {};
     }
 
-    // Read each field array in order
+    // Read each field array in order. The reader must be advanced for every
+    // element the count announces, even one whose currency is not in
+    // currencyItems — skipping the read would desynchronise everything after
+    // it — so the bounds check guards the assignment, not the read.
+    const assign = (index: number, field: string, value: string): void => {
+        const item = currencyItems[index];
+        if (!item) return;
+        const target = result[item.currencyid];
+        if (!target) return;
+        target[field] = value;
+    };
+
     for (const field of fields64) {
         const count = r.readCompactSize();
         for (let i = 0; i < count && i < currencyItems.length; i++) {
-            result[currencyItems[i].currencyid][field] = uint64ToVerusFloat(r.readBigInt64LE());
+            assign(i, field, uint64ToVerusFloat(r.readBigInt64LE()));
         }
     }
 
     for (const field of fields32) {
         const count = r.readCompactSize();
         for (let i = 0; i < count && i < currencyItems.length; i++) {
-            result[currencyItems[i].currencyid][field] = uint64ToVerusFloat(BigInt(r.readUInt32LE()));
+            assign(i, field, uint64ToVerusFloat(BigInt(r.readUInt32LE())));
         }
     }
 
     for (const field of fieldsConv) {
         const count = r.readCompactSize();
         for (let i = 0; i < count && i < currencyItems.length; i++) {
-            result[currencyItems[i].currencyid][field] = uint64ToVerusFloat(r.readBigInt64LE());
+            assign(i, field, uint64ToVerusFloat(r.readBigInt64LE()));
         }
     }
 
