@@ -87,6 +87,38 @@ describe('GetBestProofRootHandler response shape', () => {
         ).rejects.toThrow(/could not read block/);
     });
 
+    it('accepts roots between fork 1 and fork 3 without checking the gas price', async () => {
+        // Parity with the production keeper (G1a-010). The legacy's check2
+        // rule for [FH2, FH3) is unreachable — its assignment sits in the
+        // `else` of `if (!check1)`, so it is only evaluated when
+        // height < FH1 <= FH2 — and heights in that window fall through to
+        // its accept-everything branch. The rewrite had made the rule live,
+        // so it would have rejected a root every other notary accepts.
+        //
+        // Height 10_100_000 is inside testnet [10_000_052, 10_180_885).
+        // The mocked block yields a local gas price of 120.00000000; the
+        // proposed 0.50000000 satisfies neither half of the check2 rule.
+        const result = (await handler.handle([
+            {
+                proofroots: [
+                    {
+                        version: 1,
+                        type: 2,
+                        systemid: 'iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm',
+                        height: 10_100_000,
+                        stateroot: 'ab'.repeat(32),
+                        blockhash: 'cd'.repeat(32),
+                        power: '0',
+                        gasprice: '0.50000000',
+                    },
+                ],
+            },
+        ])) as { bestindex: number; validindexes: number[] };
+
+        expect(result.validindexes).toEqual([0]);
+        expect(result.bestindex).toBe(0);
+    });
+
     it('errors rather than inventing a shape when no block is available', async () => {
         // The legacy answers {result:{error:true}} here
         // (ethInteractor.js:1015). Returning bestindex -1 would be

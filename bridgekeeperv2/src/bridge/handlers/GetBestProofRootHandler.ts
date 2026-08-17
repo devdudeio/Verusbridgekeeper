@@ -166,6 +166,18 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         if (cached) return cached;
 
         // Median transaction of the block supplies the gas price.
+        //
+        // ceil(n/2) is not the median index — for a two-transaction block it
+        // is the last one — but it is what both keepers compute, so it stays.
+        //
+        // Deliberate divergence (G1a-022) for the single-transaction case.
+        // The legacy special-cases it to index 1 (ethInteractor.js:1096),
+        // which is out of range for a one-element array, so it fetches
+        // `undefined` and throws out of getProofRoot; its own checkProofRoot
+        // uses the unguarded ceil(1/2) == 1 and fails the same way. Index 0
+        // is the only transaction there is, and returning a real gas price
+        // beats erroring. Effectively unreachable on mainnet, plausible on
+        // Sepolia.
         const { block, transaction: tx } = await this.deps.provider.getBlockWithTransaction(
             height,
             (count) => (count === 1 ? 0 : Math.ceil(count / 2)),
@@ -207,12 +219,11 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         }
 
         const forkHeight1 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT : ETH_GAS_REDUCTION_HEIGHT;
-        const forkHeight2 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT2 : ETH_GAS_REDUCTION_HEIGHT2;
         const forkHeight3 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT3 : ETH_GAS_REDUCTION_HEIGHT3;
 
+        // Only two conditions, not three. See the gas-price check below.
         const check1 = pr.height < forkHeight1;
         const check3 = !check1 && pr.height >= forkHeight3;
-        const check2 = !check1 && !check3 && pr.height >= forkHeight2;
 
         // Fetch block data (cached).
         //
@@ -239,24 +250,54 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
 
         // Gas price check depends on fork height
         const gasToCheck = verusFloatToSats(pr.gasprice);
-        const localGasSats = verusFloatToSats(localRoot.gasprice as string);
 
-        let checkPassed = false;
+        let checkPassed: boolean;
         if (check1) {
             checkPassed = true;
         } else if (check3) {
             checkPassed = uint64ToVerusFloat(gasToCheck) === (localRoot.gasprice as string);
-        } else if (check2) {
-            checkPassed =
-                (gasToCheck < 500000000n && gasToCheck >= 100000000n && localGasSats === gasToCheck) ||
-                gasToCheck >= 500000000n;
         } else {
+            // Everything between fork 1 and fork 3 is accepted without a gas
+            // check — matching the production keeper (G1a-010).
+            //
+            // The legacy carries a third rule for [forkHeight2, forkHeight3)
+            // that never runs. Its flags are assigned as
+            //
+            //     let check3 = false, check2 = false;
+            //     let check1 = height < FH1;
+            //     if (!check1) { check3 = height >= FH3 }
+            //     else if (!check3) { check2 = height >= FH2 }
+            //
+            // (ethInteractor.js:1176-1186). The check2 assignment is in the
+            // `else` of `if (!check1)`, so it is evaluated only when check1
+            // is true — when height < FH1 <= FH2 — and check2 is therefore
+            // always false. The rewrite had rewritten these as three
+            // independent expressions, which made check2 live and enforced a
+            // gas-price equality rule no keeper on the network enforces. A
+            // proof root every other notary accepts would have been rejected
+            // here.
+            //
+            // Restoring the legacy's reachability is the parity-correct move,
+            // and it collapses that branch into this one. The legacy's own
+            // comment above checkProofRoot calls the chain "a mess because it
+            // compensates for multiple past errors" — this is one of them,
+            // and it is consensus, so it is preserved rather than fixed.
             checkPassed = true;
         }
 
         if (!checkPassed) return false;
 
-        // Power check: known-good values or zero
+        // Power check: known-good values or zero.
+        //
+        // Deliberate divergence (G1a-021). `power` is an unprefixed hex
+        // string, produced by .toString(16). The legacy compares
+        // `BigInt(power) == BigInt(0)`, and BigInt() on an unprefixed string
+        // parses *decimal* — so any power containing a-f that is not one of
+        // the two literals below makes the legacy throw a SyntaxError, which
+        // propagates out as {error:true}. Reading it as hex is the correct
+        // reading and is kept. The two sides agree on '0', on 64 zeros, and
+        // on both accept-listed values; they differ only in the failure mode
+        // for other input (legacy: throw, here: a negative verdict).
         const knownPowers = [
             '000000000000000000000000000000000000000000000000003c656d23029ab0', // testnet sepolia
             '000000000000000000000000000000000000000000000c70d815d562d3cfa955', // mainnet
