@@ -20,12 +20,6 @@ import { IGetBestProofRootResult, IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 import { requireParams, asObject, asArray } from '../../utils/params';
 
-/**
- * Upper bound on caller-supplied proof roots. Each costs an Ethereum round
- * trip to validate, and the validation loop keeps running after the request
- * has timed out.
- */
-const MAX_PROOFROOTS = 100;
 import {
     ETH_NOTARIZATION_DEFAULT_VERSION,
     ETH_NOTARIZATION_DEFAULT_TYPE,
@@ -41,13 +35,19 @@ import {
 } from '../../config/constants';
 import { uint64ToVerusFloat, verusFloatToSats } from '../../serialization/primitives';
 
+/**
+ * Upper bound on caller-supplied proof roots. Each costs an Ethereum round
+ * trip to validate, and the validation loop keeps running after the request
+ * has timed out.
+ */
+const MAX_PROOFROOTS = 100;
+
 /** Reverse bytes of a hex string (pair-wise) */
 function reverseBytes(hex: string): string {
     const m = hex.match(/.{2}/g);
     return m ? m.reverse().join('') : hex;
 }
 
-/** Convert uint64 sats to "X.XXXXXXXX" */
 /** Input proof root from the Verus daemon */
 interface IInputProofRoot {
     version: number;
@@ -113,13 +113,16 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
 
         for (let i = 0; i < proofroots.length; i++) {
             const pr = proofroots[i];
-            if (pr.height < contractStartHeight) continue;
+            if (!pr || pr.height < contractStartHeight) continue;
 
             const valid = await this.checkProofRoot(pr, ticker);
             if (valid) {
                 validindexes.push(i);
+                // bestindex starts at 0 rather than i, matching the legacy
+                // (ethInteractor.js:1045-1049) — see the note there.
                 if (bestindex === -1) bestindex = 0;
-                if (proofroots[bestindex].height < pr.height) {
+                const best = proofroots[bestindex];
+                if (best && best.height < pr.height) {
                     bestindex = i;
                 }
             }
@@ -129,8 +132,9 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         const stableHeight = latestBlock - 30;
         let latestproofroot: Record<string, unknown>;
 
-        if (bestindex !== -1 && proofroots[bestindex].height >= stableHeight) {
-            latestproofroot = proofroots[bestindex] as unknown as Record<string, unknown>;
+        const bestRoot = bestindex === -1 ? undefined : proofroots[bestindex];
+        if (bestRoot && bestRoot.height >= stableHeight) {
+            latestproofroot = bestRoot as unknown as Record<string, unknown>;
         } else {
             latestproofroot = await this.getProofRoot(stableHeight, ticker);
         }

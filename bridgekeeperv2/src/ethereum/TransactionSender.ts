@@ -79,10 +79,19 @@ export class TransactionSender {
         args: unknown[],
         overrides?: ethers.Overrides,
     ): Promise<ITransactionResult> {
+        // The one place a contract method is reached by a name only known at
+        // runtime. ethers builds these from the ABI, so a name that is not in
+        // it yields undefined and fails as "not a function" several frames
+        // later; say which method, here.
+        const call = contract[method];
+        if (!call) {
+            throw new Error(`Contract has no method '${method}'`);
+        }
+
         const { tx, nonce } = await this.enqueue(async () => {
             // Estimate with the overrides applied; estimating without them
             // ignores `value`, which can change the gas an execution needs.
-            const gasEstimate = await contract[method].estimateGas(...args, overrides ?? {});
+            const gasEstimate = await call.estimateGas(...args, overrides ?? {});
 
             // An explicit gasLimit from the caller wins; otherwise use the
             // estimate plus 20%. Previously `{ gasLimit, ...overrides }` let a
@@ -92,7 +101,7 @@ export class TransactionSender {
             const allocated = await this.allocateNonce();
 
             try {
-                const sent = (await contract[method](...args, {
+                const sent = (await call(...args, {
                     ...overrides,
                     gasLimit,
                     nonce: allocated,

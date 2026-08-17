@@ -94,11 +94,15 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
             const transfers = exportSet.transfers as unknown as IContractTransfer[];
 
             // Determine if bridge converter is active based on first transfer
-            const firstTransferFlags = Number(transfers[0].flags);
+            const firstTransfer = transfers[0];
+            if (!firstTransfer) {
+                throw new Error('Export set contains no transfers');
+            }
+            const firstTransferFlags = Number(firstTransfer.flags);
             const importCurrency =
                 (firstTransferFlags & FLAG_IMPORT_TO_SOURCE) > 0
-                    ? transfers[0].currencyvalue.currency
-                    : transfers[0].destcurrencyid;
+                    ? firstTransfer.currencyvalue.currency
+                    : firstTransfer.destcurrencyid;
 
             const bridgeConverterActive =
                 importCurrency.toLowerCase() === chainConfig.bridgeCurrencyHex.toLowerCase();

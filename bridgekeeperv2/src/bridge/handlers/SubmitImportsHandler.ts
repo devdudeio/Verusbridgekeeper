@@ -66,12 +66,14 @@ function conditionTransfer(transfer: Record<string, unknown>): Record<string, un
     // Convert currencyvalues → currencyvalue (single key/value for the contract struct)
     if (t.currencyvalues && typeof t.currencyvalues === 'object' && !t.currencyvalue) {
         const cv = t.currencyvalues as Record<string, string | number | bigint>;
-        const keys = Object.keys(cv);
-        if (keys.length > 0) {
-            const currency = addressToHex(keys[0]);
-            const amount = typeof cv[keys[0]] === 'string'
-                ? verusFloatToSats(cv[keys[0]] as string)
-                : BigInt(cv[keys[0]] as number | bigint);
+        const [firstKey] = Object.keys(cv);
+        if (firstKey !== undefined) {
+            const value = cv[firstKey];
+            const currency = addressToHex(firstKey);
+            const amount =
+                typeof value === 'string'
+                    ? verusFloatToSats(value)
+                    : BigInt(value as number | bigint);
             t.currencyvalue = { currency, amount };
         }
         delete t.currencyvalues;

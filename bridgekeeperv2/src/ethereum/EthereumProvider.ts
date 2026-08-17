@@ -274,9 +274,19 @@ export class EthereumProvider {
             throw new Error(`No transactions for block: ${height}`);
         }
 
-        const transaction = await provider.getTransaction(
-            block.transactions[pick(block.transactions.length)],
-        );
+        // `pick` is supplied by the caller, so an out-of-range index is its
+        // mistake to hear about rather than an undefined handed to
+        // getTransaction — which resolves null and reports the wrong thing.
+        const index = pick(block.transactions.length);
+        const hash = block.transactions[index];
+        if (hash === undefined) {
+            throw new Error(
+                `Transaction index ${index} out of range for block ${height} ` +
+                    `(${block.transactions.length} transactions)`,
+            );
+        }
+
+        const transaction = await provider.getTransaction(hash);
         if (!transaction) {
             throw new Error(`No transaction found in block: ${height}`);
         }

@@ -113,7 +113,7 @@ export class GetNotarizationDataHandler implements IRpcHandler<unknown[], unknow
             } else {
                 notarizationResult.forks = forksArray;
                 notarizationResult.lastconfirmed =
-                    forksArray.length === 1 && forksArray[0].length === 1 ? -1 : 0;
+                    forksArray.length === 1 && forksArray[0]?.length === 1 ? -1 : 0;
                 // Deliberate divergence (G1a-023). When forks exist but none
                 // matches the last-confirmed notarization, the legacy leaves
                 // `bestchain` off the response entirely; v2 sends -1. The
@@ -122,11 +122,13 @@ export class GetNotarizationDataHandler implements IRpcHandler<unknown[], unknow
                 // the value the daemon reads for that case anyway — sending it
                 // consistently is one shape instead of two.
                 notarizationResult.bestchain = bestchain;
-                notarizationResult.notarizations = Object.keys(notarizations).map((idx) => ({
-                    index: parseInt(idx),
-                    txid: removeHexPrefix(notarizations[parseInt(idx)].txid),
-                    vout: notarizations[parseInt(idx)].n,
-                }));
+                notarizationResult.notarizations = Object.entries(notarizations).map(
+                    ([idx, entry]) => ({
+                        index: parseInt(idx),
+                        txid: removeHexPrefix(entry.txid),
+                        vout: entry.n,
+                    }),
+                );
             }
 
             this.deps.cache.api.set(CACHE_KEY, notarizationResult, CACHE_TTL);

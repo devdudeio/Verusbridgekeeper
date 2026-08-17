@@ -76,11 +76,16 @@ export function encodeSignatures(
     const notaryAddresses: string[] = [];
 
     for (const key of sigKeys) {
-        const split = splitSignature(signatures[key].signatures[0]);
+        const signature = signatures[key];
+        const first = signature?.signatures[0];
+        if (!signature || first === undefined) {
+            throw new Error(`Notary ${key} has no signature to encode`);
+        }
+        const split = splitSignature(first);
         vs.push(split.v);
         rs.push(split.r);
         ss.push(split.s);
-        blockheights.push(signatures[key].blockheight);
+        blockheights.push(signature.blockheight);
         notaryAddresses.push(verusAddressToEth(key));
     }
 
