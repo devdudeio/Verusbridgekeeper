@@ -82,10 +82,20 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
         const previousStartHeight: bigint = await delegator.exportHeights(heightstart);
 
         // Get all ready export sets in the range
+        // .staticCall, not a plain call. getReadyExportsByRange is marked
+        // `nonpayable` in abi/VerusDelegator.json even though it returns data
+        // and changes nothing, and ethers dispatches a non-constant fragment
+        // to sendTransaction. The contract here comes from
+        // getDelegatorReadOnly(), which has no signer, so a plain call fails
+        // before it reaches the node with "contract runner does not support
+        // sending transactions" — this handler could not answer against a
+        // real provider. The legacy is unaffected because web3 requires the
+        // caller to pick: it says .call() explicitly (ethInteractor.js:928).
+        //
         // The contract returns a decoded tuple array; its element shape is a
         // bridge-layer type, so the assertion happens here rather than in the
         // contract's declaration.
-        const exportSets = (await delegator.getReadyExportsByRange(
+        const exportSets = (await delegator.getReadyExportsByRange.staticCall(
             previousStartHeight,
             heightend,
         )) as IContractExportSet[];

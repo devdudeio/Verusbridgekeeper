@@ -116,7 +116,16 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
                 // Used by GetExportsHandler; absent before the export
                 // characterization test needed them.
                 exportHeights: vi.fn().mockResolvedValue(1000n),
-                getReadyExportsByRange: vi.fn().mockResolvedValue([EXPORT_SET]),
+                // Only .staticCall is stubbed. The ABI marks this method
+                // nonpayable, so a plain call is dispatched to
+                // sendTransaction and fails on a signer-less contract; a
+                // double that answers both would hide that.
+                getReadyExportsByRange: Object.assign(
+                    vi.fn(() => {
+                        throw new Error('contract runner does not support sending transactions');
+                    }),
+                    { staticCall: vi.fn().mockResolvedValue([EXPORT_SET]) },
+                ),
             }),
         ),
     };

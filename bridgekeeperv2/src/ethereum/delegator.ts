@@ -69,7 +69,21 @@ export interface IDelegatorContract extends Contract {
     // --- Reads -------------------------------------------------------------
     /** Accumulated notary fees claimable by a fee-pool VDXF key. */
     claimableFees: Call<bigint>;
-    /** Serialized currency definition. */
+    /**
+     * Serialized currency definition.
+     *
+     * NOT PRESENT in abi/VerusDelegator.json, which carries 46 functions and
+     * none by this name. ethers builds its methods from the ABI, so this call
+     * fails with "getcurrency is not a function" whatever the deployed
+     * contract offers. The legacy calls the same missing method
+     * (ethInteractor.js:855) and its keeper on the testnet answers
+     * getcurrency with {"result":{"error":true}}, which is consistent with a
+     * bundled ABI that has fallen behind the deployment.
+     *
+     * Declared anyway so the name is in one place when the ABI is refreshed —
+     * but declaring it does not make it work, and this is the one entry here
+     * that the ABI does not back.
+     */
     getcurrency: Call<string>;
     /** Serialized fork data for a notarization index. */
     bestForks: Call<string>;
@@ -86,10 +100,14 @@ export interface IDelegatorContract extends Contract {
     /**
      * Exports ready to be imported into Verus, by height range.
      *
+     * MUST be reached through `.staticCall`. The ABI marks this `nonpayable`
+     * although it only reads, so ethers dispatches a plain call to
+     * sendTransaction — which fails outright on a signer-less contract. The
+     * declared return type describes what `.staticCall` yields.
+     *
      * Returns unknown[]: the element shape lives in the bridge layer
      * (IContractExportSet) and naming it here would point the Ethereum layer
-     * at the domain. The caller asserts it, as it did before — but now
-     * visibly.
+     * at the domain. The caller asserts it.
      */
     getReadyExportsByRange: Call<unknown[]>;
     /** Whether an import has already been processed. */
