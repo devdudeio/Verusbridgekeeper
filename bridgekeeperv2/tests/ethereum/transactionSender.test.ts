@@ -74,6 +74,89 @@ describe('TransactionSender', () => {
         expect(sent.map((o) => o.nonce)).toEqual([3, 4, 5]);
     });
 
+    it('serialises broadcast so two sends cannot interleave nonce allocation', async () => {
+        // The previous tests passed even with the chain deleted, because the
+        // local counter alone happens to be enough when allocateNonce has a
+        // single await. This one blocks *inside* the contract call, so
+        // without the chain the second send allocates before the first has
+        // broadcast.
+        const { provider } = makeProvider({ pendingNonce: 1 });
+        const order: string[] = [];
+        let releaseFirst: (() => void) | null = null;
+
+        const method = Object.assign(
+            vi.fn(async (...args: unknown[]) => {
+                const nonce = (args[args.length - 1] as { nonce: number }).nonce;
+                order.push(`broadcast:${nonce}`);
+                if (!releaseFirst) {
+                    await new Promise<void>((r) => {
+                        releaseFirst = r;
+                    });
+                }
+                return { hash: '0xaa', wait: vi.fn(async () => goodReceipt) };
+            }),
+            { estimateGas: vi.fn(async () => 100_000n) },
+        );
+        const contract = { setLatestData: method } as never;
+        const sender = new TransactionSender(provider as never);
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+
+        const first = sender.sendContractTransaction(contract, 'setLatestData', [1]);
+        await new Promise((r) => setTimeout(r, 10));
+        const second = sender.sendContractTransaction(contract, 'setLatestData', [2]);
+        await new Promise((r) => setTimeout(r, 10));
+
+        // The second must not have broadcast while the first is still inside
+        // the contract call.
+        expect(order).toEqual(['broadcast:1']);
+
+        releaseFirst!();
+        await Promise.all([first, second]);
+        expect(order).toEqual(['broadcast:1', 'broadcast:2']);
+    });
+
+    it('does not hold the chain while waiting for a receipt', async () => {
+        // tx.wait uses txConfirmTimeoutMs (120 s in production) against a 15 s
+        // RPC timeout. Holding the chain across the wait would queue later
+        // submissions behind a confirmation whose caller has already gone,
+        // then broadcast them minutes later.
+        const { provider } = makeProvider({ pendingNonce: 1 });
+        let releaseWait: (() => void) | null = null;
+        const order: string[] = [];
+
+        const method = Object.assign(
+            vi.fn(async (...args: unknown[]) => {
+                const nonce = (args[args.length - 1] as { nonce: number }).nonce;
+                order.push(`broadcast:${nonce}`);
+                return {
+                    hash: '0xaa',
+                    wait: vi.fn(
+                        async () =>
+                            new Promise((resolve) => {
+                                if (!releaseWait) releaseWait = () => resolve(goodReceipt);
+                                else resolve(goodReceipt);
+                            }),
+                    ),
+                };
+            }),
+            { estimateGas: vi.fn(async () => 100_000n) },
+        );
+        const contract = { setLatestData: method } as never;
+        const sender = new TransactionSender(provider as never);
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+
+        const first = sender.sendContractTransaction(contract, 'setLatestData', [1]);
+        await new Promise((r) => setTimeout(r, 10));
+        const second = sender.sendContractTransaction(contract, 'setLatestData', [2]);
+        await new Promise((r) => setTimeout(r, 10));
+
+        // The first is still awaiting its receipt, yet the second broadcast.
+        expect(order).toEqual(['broadcast:1', 'broadcast:2']);
+
+        releaseWait!();
+        await Promise.all([first, second]);
+    });
+
     it('estimates gas with the overrides applied', async () => {
         const { provider } = makeProvider();
         const sent: Array<Record<string, unknown>> = [];
@@ -141,19 +224,44 @@ describe('TransactionSender', () => {
         ).rejects.toThrow(/not confirmed within .* may still be pending/);
     });
 
-    it('resynchronises the nonce after a failed send', async () => {
-        const { provider, getTransactionCount } = makeProvider({ pendingNonce: 3 });
+    it('does not reuse the nonce of a transaction that was broadcast but not confirmed', async () => {
+        // Broadcast succeeded, the receipt never arrived. That transaction is
+        // in the mempool holding nonce 3, so the next send must take 4 —
+        // reusing 3 would replace a live transaction.
+        const { provider } = makeProvider({ pendingNonce: 3 });
         const sent: Array<Record<string, unknown>> = [];
         const sender = new TransactionSender(provider as never);
         vi.spyOn(console, 'log').mockImplementation(() => {});
 
         await expect(
             sender.sendContractTransaction(makeContract(null), 'setLatestData', [1]),
-        ).rejects.toThrow();
+        ).rejects.toThrow(/not confirmed/);
 
         await sender.sendContractTransaction(makeContract(goodReceipt, sent), 'setLatestData', [2]);
 
-        // Re-read from the chain rather than continuing from a guess.
+        expect(sent[0].nonce).toBe(4);
+    });
+
+    it('resynchronises from the chain when the broadcast itself fails', async () => {
+        // Nothing reached the mempool, so the local counter is untrustworthy
+        // and the next send re-reads the pending count.
+        const { provider, getTransactionCount } = makeProvider({ pendingNonce: 3 });
+        const sent: Array<Record<string, unknown>> = [];
+        const failing = Object.assign(
+            vi.fn(async () => {
+                throw new Error('broadcast refused');
+            }),
+            { estimateGas: vi.fn(async () => 100_000n) },
+        );
+        const sender = new TransactionSender(provider as never);
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+
+        await expect(
+            sender.sendContractTransaction({ setLatestData: failing } as never, 'setLatestData', [1]),
+        ).rejects.toThrow(/broadcast refused/);
+
+        await sender.sendContractTransaction(makeContract(goodReceipt, sent), 'setLatestData', [2]);
+
         expect(getTransactionCount).toHaveBeenCalledTimes(2);
         expect(sent[0].nonce).toBe(3);
     });

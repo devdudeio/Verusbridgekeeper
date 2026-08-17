@@ -47,7 +47,11 @@ program
     .option('-d, --debug', 'Enable debug logging', false)
     .option('--debug-submit', 'Debug import submissions', false)
     .option('--debug-notarization', 'Debug notarizations', false)
-    .option('--no-imports', 'Disable import processing', false)
+    // No default value: commander stores a negated flag under its positive
+    // name, so this populates `imports`, defaulting to true and becoming
+    // false when --no-imports is passed. Supplying `false` as the default
+    // pins `imports` to false and makes the flag meaningless.
+    .option('--no-imports', 'Disable import processing')
     .option('--check-hash', 'Enable hash checking', false)
     .option('--console-log', 'Enable timestamped console logging', false)
     .action(async (cmdOpts) => {
@@ -59,7 +63,10 @@ program
             debug: opts.debug,
             debugSubmit: opts.debugSubmit,
             debugNotarization: opts.debugNotarization,
-            noImports: opts.noImports === true, // commander inverts --no-imports
+            // commander stores --no-imports under `imports`; there is no
+            // `noImports` property, so the previous `opts.noImports === true`
+            // was always false and the brake never engaged.
+            noImports: opts.imports === false,
             checkHash: opts.checkHash,
             consoleLog: opts.consoleLog,
         };

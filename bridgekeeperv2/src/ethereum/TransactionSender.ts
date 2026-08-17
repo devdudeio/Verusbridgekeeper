@@ -25,12 +25,18 @@ export class TransactionSender {
     }
 
     /**
-     * Serialise submissions.
+     * Serialise nonce allocation and broadcast — and nothing else.
      *
-     * Nonce allocation and the actual send have to be atomic with respect to
-     * each other: the RPC layer releases its queue when a handler exceeds its
-     * timeout, so two submissions really can overlap, and two transactions
-     * sent with the same nonce means one silently replaces the other.
+     * Those two steps have to be atomic with respect to each other: the RPC
+     * layer releases its queue when a handler exceeds its timeout, so two
+     * submissions really can overlap, and two transactions sent with the same
+     * nonce means one silently replaces the other.
+     *
+     * Waiting for the receipt must NOT be inside this chain. tx.wait uses
+     * txConfirmTimeoutMs (120 s by default) against an RPC handler timeout of
+     * 15 s, so holding the chain across the wait would queue later
+     * submissions behind a confirmation whose caller has already given up —
+     * and then broadcast them minutes later, unabortably.
      */
     private enqueue<T>(fn: () => Promise<T>): Promise<T> {
         const result = this.sendChain.then(fn, fn);
@@ -70,10 +76,9 @@ export class TransactionSender {
         args: unknown[],
         overrides?: ethers.Overrides,
     ): Promise<ITransactionResult> {
-        return this.enqueue(async () => {
-            // Estimate with the overrides applied. Estimating without them
-            // ignores `value` and `from`, which can change the gas an
-            // execution needs.
+        const { tx, nonce } = await this.enqueue(async () => {
+            // Estimate with the overrides applied; estimating without them
+            // ignores `value`, which can change the gas an execution needs.
             const gasEstimate = await contract[method].estimateGas(...args, overrides ?? {});
 
             // An explicit gasLimit from the caller wins; otherwise use the
@@ -81,44 +86,53 @@ export class TransactionSender {
             // spread silently erase the computed limit, including when the
             // caller passed gasLimit: undefined.
             const gasLimit = overrides?.gasLimit ?? (gasEstimate * 120n) / 100n;
-            const nonce = await this.allocateNonce();
+            const allocated = await this.allocateNonce();
 
             try {
-                const tx = (await contract[method](...args, {
+                const sent = (await contract[method](...args, {
                     ...overrides,
                     gasLimit,
-                    nonce,
+                    nonce: allocated,
                 })) as ethers.TransactionResponse;
 
                 console.log(
-                    `tx sent: ${method} hash=${tx.hash} nonce=${nonce} gasLimit=${gasLimit}`,
+                    `tx sent: ${method} hash=${sent.hash} nonce=${allocated} gasLimit=${gasLimit}`,
                 );
-
-                return await this.confirm(tx, method, nonce);
+                return { tx: sent, nonce: allocated };
             } catch (err) {
                 // The nonce may or may not have been consumed; resynchronise
-                // from the chain rather than guessing.
+                // from the chain rather than guessing. getTransactionCount
+                // counts pending, so this cannot hand out a nonce that was
+                // already broadcast.
                 this.nextNonce = null;
                 throw err;
             }
         });
+
+        // Outside the chain: the next submission may proceed while this one
+        // waits for its receipt.
+        return this.confirm(tx, method, nonce);
     }
 
     /** Send raw ETH to an address */
     async sendEth(to: string, valueWei: bigint): Promise<ITransactionResult> {
-        return this.enqueue(async () => {
+        const { tx, nonce } = await this.enqueue(async () => {
             const wallet = this.provider.getWallet();
-            const nonce = await this.allocateNonce();
+            const allocated = await this.allocateNonce();
 
             try {
-                const tx = await wallet.sendTransaction({ to, value: valueWei, nonce });
-                console.log(`tx sent: sendEth hash=${tx.hash} nonce=${nonce} value=${valueWei}`);
-                return await this.confirm(tx, 'sendEth', nonce);
+                const sent = await wallet.sendTransaction({ to, value: valueWei, nonce: allocated });
+                console.log(
+                    `tx sent: sendEth hash=${sent.hash} nonce=${allocated} value=${valueWei}`,
+                );
+                return { tx: sent, nonce: allocated };
             } catch (err) {
                 this.nextNonce = null;
                 throw err;
             }
         });
+
+        return this.confirm(tx, 'sendEth', nonce);
     }
 
     /**

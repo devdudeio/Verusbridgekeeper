@@ -331,15 +331,42 @@ export class RpcServer {
 
     /** Write a JSON response, tolerating a socket the peer already closed. */
     private send(response: http.ServerResponse, status: number, body: unknown): void {
+        // Serialise BEFORE touching the response. JSON.stringify throws on a
+        // bigint — and a contract return value reaching the wire unconverted
+        // is exactly the kind of thing that happens here — so writing the
+        // head first left a response with headers, no body and no end(),
+        // hanging the client until its own timeout and defeating the
+        // idle-connection sweep on shutdown.
+        let payload: string;
+        let code = status;
         try {
-            response.writeHead(status, { 'Content-Type': 'application/json' });
-            response.write(JSON.stringify(body));
-            response.end();
+            payload = JSON.stringify(body);
+        } catch (err) {
+            console.error(
+                'Failed to serialise RPC response:',
+                err instanceof Error ? err.message : err,
+            );
+            code = 500;
+            payload = JSON.stringify({
+                result: { error: true, message: 'Response could not be serialised' },
+            });
+        }
+
+        try {
+            response.writeHead(code, { 'Content-Type': 'application/json' });
+            response.write(payload);
         } catch (err) {
             console.error(
                 'Failed to write RPC response:',
                 err instanceof Error ? err.message : err,
             );
+        } finally {
+            // Always close the exchange, whatever happened above.
+            try {
+                response.end();
+            } catch {
+                // Socket already gone; nothing to release.
+            }
         }
     }
 

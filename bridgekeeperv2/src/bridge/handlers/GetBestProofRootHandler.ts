@@ -93,12 +93,13 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         if (latestBlock == null) {
             const block = await this.deps.provider.getBlock('latest');
             if (!block) {
-                return {
-                    bestindex: -1,
-                    validindexes: [],
-                    latestproofroot: null,
-                    laststableproofroot: null,
-                };
+                // No block yet — normally only during the first seconds after
+                // startup. The legacy answers `{result:{error:true}}` here
+                // (ethInteractor.js:1015). Returning bestindex -1 instead
+                // would be indistinguishable from a genuine "no candidate was
+                // valid", and latestproofroot: null is a value the legacy
+                // never emits.
+                throw new Error('No latest block available yet');
             }
             latestBlock = block.number;
             this.deps.cache.api.set('lastBestProofBlock', latestBlock, 20_000);

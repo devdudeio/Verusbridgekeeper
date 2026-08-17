@@ -57,4 +57,15 @@ describe('GetBestProofRootHandler response shape', () => {
     it('requires a params array', async () => {
         await expect(handler.handle([])).rejects.toThrow(/requires/);
     });
+
+    it('errors rather than inventing a shape when no block is available', async () => {
+        // The legacy answers {result:{error:true}} here
+        // (ethInteractor.js:1015). Returning bestindex -1 would be
+        // indistinguishable from "no candidate was valid", and a null
+        // latestproofroot is a value the legacy never emits.
+        (deps.provider.getBlock as unknown as { mockResolvedValue: (v: unknown) => void })
+            .mockResolvedValue(null);
+
+        await expect(handler.handle([{ proofroots: [] }])).rejects.toThrow(/No latest block/);
+    });
 });
