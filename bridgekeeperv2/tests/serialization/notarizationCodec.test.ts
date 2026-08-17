@@ -17,7 +17,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { NotarizationCodec } from '../../src/serialization/NotarizationCodec';
-import { at } from '../helpers';
+import { at, asNotarization } from '../helpers';
 
 /**
  * `check2` — notarization object from notarizationSerializer.js lines 539–693.
@@ -188,7 +188,7 @@ const check3 =
 describe('NotarizationCodec', () => {
     describe('serialize', () => {
         it('should produce the golden hex output for check2', () => {
-            const result = NotarizationCodec.serialize(check2);
+            const result = NotarizationCodec.serialize(asNotarization(check2));
             expect(result).toBe(check3);
         });
 
@@ -351,7 +351,7 @@ describe('NotarizationCodec', () => {
             };
 
             // Both check2 and check4 (with same height) should produce the same output
-            const result = NotarizationCodec.serialize(check4);
+            const result = NotarizationCodec.serialize(asNotarization(check4));
             expect(result).toBe(check3);
         });
     });
@@ -364,12 +364,14 @@ describe('NotarizationCodec', () => {
             // encoder handled it correctly, and readVarInt decoded it as
             // 2.76447232 because it accumulated with `|`, which coerces to
             // int32. Fixed by accumulating in BigInt.
-            const hex = NotarizationCodec.serialize(check2);
-            expect(NotarizationCodec.serialize(NotarizationCodec.deserialize(hex))).toBe(hex);
+            const hex = NotarizationCodec.serialize(asNotarization(check2));
+            expect(
+                NotarizationCodec.serialize(asNotarization(NotarizationCodec.deserialize(hex))),
+            ).toBe(hex);
         });
 
         it('decodes a large currency supply exactly', () => {
-            const hex = NotarizationCodec.serialize(check2);
+            const hex = NotarizationCodec.serialize(asNotarization(check2));
             const parsed = NotarizationCodec.deserialize(hex);
             const states = parsed.currencystates as Array<Record<string, unknown>>;
             const bridge = Object.values(at(states, 1))[0] as Record<string, unknown>;
@@ -377,7 +379,7 @@ describe('NotarizationCodec', () => {
         });
 
         it('should roundtrip — deserialize(serialize(check2)) preserves key fields', () => {
-            const hex = NotarizationCodec.serialize(check2);
+            const hex = NotarizationCodec.serialize(asNotarization(check2));
             const parsed = NotarizationCodec.deserialize(hex);
 
             expect(parsed.version).toBe(1);
@@ -413,7 +415,7 @@ describe('NotarizationCodec', () => {
 
     describe('serialize edge cases', () => {
         it('should handle empty nodes array', () => {
-            const result = NotarizationCodec.serialize(check2);
+            const result = NotarizationCodec.serialize(asNotarization(check2));
             // The hex should end with "00" (compactsize 0 for empty nodes)
             expect(result.endsWith('00')).toBe(true);
         });

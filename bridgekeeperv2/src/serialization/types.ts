@@ -41,13 +41,68 @@ export interface INotarizationNode {
 }
 
 /**
+ * One currency inside a coinbase currency state's `currencies` map.
+ *
+ * Every member is a field NotarizationCodec.serializeIntArray writes, in the
+ * order it writes them. Values arrive from the daemon as decimal strings and
+ * from a round-trip as numbers, so both are accepted.
+ */
+export interface ICurrencyStateEntry {
+    reservein: string | number;
+    primarycurrencyin: string | number;
+    reserveout: string | number;
+    lastconversionprice: string | number;
+    viaconversionprice: string | number;
+    fees: string | number;
+    priorweights: string | number;
+    conversionfees: string | number;
+}
+
+/** A reserve or launch currency: the three parallel arrays a currency state writes. */
+export interface IReserveCurrency {
+    currencyid: string;
+    weight: string | number;
+    reserves: string | number;
+}
+
+/**
+ * CCurrencyState, as the codec reads it.
+ *
+ * `reservecurrencies` and `launchcurrencies` are both optional because which
+ * one is present depends on the currency's flags — isFractional picks between
+ * them — and a state carries one, not both.
+ */
+export interface ICurrencyState {
+    version: number;
+    flags: number;
+    currencyid: string;
+    reservecurrencies?: IReserveCurrency[];
+    launchcurrencies?: IReserveCurrency[];
+    initialsupply: string | number;
+    emitted: string | number;
+    supply: string | number;
+}
+
+/** CCoinbaseCurrencyState: a currency state plus the coinbase-only fields. */
+export interface ICoinbaseCurrencyState extends ICurrencyState {
+    primarycurrencyout: string | number;
+    preconvertedout: string | number;
+    primarycurrencyfees: string | number;
+    primarycurrencyconversionfees: string | number;
+    currencies?: Record<string, ICurrencyStateEntry>;
+}
+
+/**
  * A notarization in the daemon's JSON form, as passed to
  * `submitacceptednotarization` and consumed by NotarizationCodec.
  *
- * Currency states stay Record<string, unknown>: their contents vary with the
- * currency's flags — a fractional currency carries reservecurrencies where
- * others carry launchcurrencies — and inventing a union here would assert
- * more than has been verified.
+ * Currency states were Record<string, unknown> here, on the grounds that
+ * their contents vary with the currency's flags. The variation is real but it
+ * is narrow — a fractional currency carries reservecurrencies where others
+ * carry launchcurrencies, which is why both are optional above — and leaving
+ * the whole state untyped bought nothing: the codec read it with fifteen
+ * `as string` assertions that no one checked. ICoinbaseCurrencyState is
+ * derived from exactly the fields the codec reads, not from a schema.
  */
 export interface INotarization {
     version: number;
@@ -61,7 +116,7 @@ export interface INotarization {
 
     proposer: INotarizationProposer;
     currencyid: string;
-    currencystate: Record<string, unknown>;
+    currencystate: ICoinbaseCurrencyState;
 
     notarizationheight: number;
     prevnotarizationtxid: string;
@@ -70,7 +125,7 @@ export interface INotarization {
     prevheight: number;
 
     /** Array of single-key objects: { [currencyid]: state }. */
-    currencystates: Array<Record<string, unknown>>;
+    currencystates: Array<Record<string, ICoinbaseCurrencyState>>;
     proofroots: INotarizationProofRoot[];
     nodes?: INotarizationNode[];
 }

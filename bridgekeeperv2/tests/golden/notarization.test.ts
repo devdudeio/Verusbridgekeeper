@@ -23,6 +23,7 @@ import { NotarizationCodec } from '../../src/serialization/NotarizationCodec';
 
 import chainVectors from './fixtures/real-notarization-sepolia.json';
 import liveNotarization from './fixtures/live-notarization-input.json';
+import { asNotarization } from '../helpers';
 
 /** Byte length of a hex string, with or without an 0x prefix. */
 function byteLen(hex: string): number {
@@ -61,9 +62,7 @@ describe('golden: notarization serialization vs the legacy production output', (
         // Before the map-key fix this produced 1239 bytes against the
         // legacy's 1159 — 4 x 20, one key per currency state and proof root —
         // diverging at byte 285.
-        const produced = NotarizationCodec.serialize(
-            liveNotarization as unknown as Record<string, unknown>,
-        );
+        const produced = NotarizationCodec.serialize(asNotarization(liveNotarization));
 
         expect(byteLen(produced)).toBe(byteLen(legacyHex));
         expect(produced.toLowerCase()).toBe(legacyHex.toLowerCase());
@@ -71,7 +70,7 @@ describe('golden: notarization serialization vs the legacy production output', (
 
     it('emits no map key before a currency state or a proof root', () => {
         const produced = NotarizationCodec.serialize(
-            liveNotarization as unknown as Record<string, unknown>,
+            asNotarization(liveNotarization),
         ).toLowerCase();
 
         // At the first currency state the legacy has version/flags (0100 1000);

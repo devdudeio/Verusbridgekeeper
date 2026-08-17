@@ -31,7 +31,14 @@ import {
     uint64ToVerusFloat,
     verusFloatToSats as convertToInt64,
 } from './primitives';
-import type { INotarization } from './types';
+import type {
+    INotarization,
+    INotarizationProofRoot,
+    INotarizationNode,
+    ICurrencyState,
+    ICoinbaseCurrencyState,
+    ICurrencyStateEntry,
+} from './types';
 
 // ── Helpers ──────────────────────────────────────────────────
 
@@ -176,35 +183,29 @@ function serializeReservesArray(items: Array<{ reserves: string | number }>): Bu
 }
 
 function serializeIntArray(
-    currencies: Record<string, Record<string, unknown>> | undefined,
-    field: string,
+    currencies: Record<string, ICurrencyStateEntry> | undefined,
+    field: keyof ICurrencyStateEntry,
     bits: number,
 ): Buffer {
     if (!currencies) return Buffer.alloc(1);
     const entries = Object.entries(currencies);
     let out = writeCompactSize(entries.length);
     for (const [, currency] of entries) {
-        out = Buffer.concat([
-            out,
-            writeUInt(convertToInt64(currency[field] as string | number), bits),
-        ]);
+        out = Buffer.concat([out, writeUInt(convertToInt64(currency[field]), bits)]);
     }
     return out;
 }
 
 /** Serialize a CCoinbaseCurrencyState (CurrencyState + coinbase extra fields). */
-function serializeCoinbaseCurrencyState(cs: Record<string, unknown>): Buffer {
+function serializeCoinbaseCurrencyState(cs: ICoinbaseCurrencyState): Buffer {
     let out = serializeCurrencyState(cs);
 
-    out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyout as string), 64)]);
-    out = Buffer.concat([out, writeUInt(convertToInt64(cs.preconvertedout as string), 64)]);
-    out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyfees as string), 64)]);
-    out = Buffer.concat([
-        out,
-        writeUInt(convertToInt64(cs.primarycurrencyconversionfees as string), 64),
-    ]);
+    out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyout), 64)]);
+    out = Buffer.concat([out, writeUInt(convertToInt64(cs.preconvertedout), 64)]);
+    out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyfees), 64)]);
+    out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyconversionfees), 64)]);
 
-    const curr = cs.currencies as Record<string, Record<string, unknown>> | undefined;
+    const curr = cs.currencies;
     out = Buffer.concat([out, serializeIntArray(curr, 'reservein', 64)]);
     out = Buffer.concat([out, serializeIntArray(curr, 'primarycurrencyin', 64)]);
     out = Buffer.concat([out, serializeIntArray(curr, 'reserveout', 64)]);
@@ -218,10 +219,10 @@ function serializeCoinbaseCurrencyState(cs: Record<string, unknown>): Buffer {
 }
 
 /** Serialize a CCurrencyState (base, without coinbase fields). */
-function serializeCurrencyState(cs: Record<string, unknown>): Buffer {
-    let out = writeUInt(cs.version as number, 16);
-    out = Buffer.concat([out, writeUInt(cs.flags as number, 16)]);
-    out = Buffer.concat([out, fromBase58Check(removeHex(cs.currencyid as string)).hash]);
+function serializeCurrencyState(cs: ICurrencyState): Buffer {
+    let out = writeUInt(cs.version, 16);
+    out = Buffer.concat([out, writeUInt(cs.flags, 16)]);
+    out = Buffer.concat([out, fromBase58Check(removeHex(cs.currencyid)).hash]);
 
     // No `?? []` default. It used to be written here, but the assertion binds
     // tighter than `??`, so the left side was already non-nullable and the
@@ -230,21 +231,21 @@ function serializeCurrencyState(cs: Record<string, unknown>): Buffer {
     // does too: it hands the field straight to serializeReserveCurrenciesArray
     // (notarizationSerializer.js:94-100), which reads `.length` off it. Making
     // the default live would serialize a currency state the legacy refuses.
-    const items = (
-        isFractional(cs.flags as number) ? cs.reservecurrencies : cs.launchcurrencies
-    ) as Array<{
-        currencyid: string;
-        weight: string | number;
-        reserves: string | number;
-    }>;
+    const items = isFractional(cs.flags) ? cs.reservecurrencies : cs.launchcurrencies;
+    if (!items) {
+        throw new Error(
+            `Currency state ${cs.currencyid} has no ` +
+                `${isFractional(cs.flags) ? 'reservecurrencies' : 'launchcurrencies'} to serialize`,
+        );
+    }
 
     out = Buffer.concat([out, serializeReserveCurrenciesArray(items)]);
     out = Buffer.concat([out, serializeReserveWeightsArray(items)]);
     out = Buffer.concat([out, serializeReservesArray(items)]);
 
-    out = Buffer.concat([out, writeVarInt(Number(convertToInt64(cs.initialsupply as string)))]);
-    out = Buffer.concat([out, writeVarInt(Number(convertToInt64(cs.emitted as string)))]);
-    out = Buffer.concat([out, writeVarInt(Number(convertToInt64(cs.supply as string)))]);
+    out = Buffer.concat([out, writeVarInt(Number(convertToInt64(cs.initialsupply)))]);
+    out = Buffer.concat([out, writeVarInt(Number(convertToInt64(cs.emitted)))]);
+    out = Buffer.concat([out, writeVarInt(Number(convertToInt64(cs.supply)))]);
 
     return out;
 }
@@ -252,32 +253,32 @@ function serializeCurrencyState(cs: Record<string, unknown>): Buffer {
 /** Serialize the currencystates map/array. */
 function serializeCoinbaseCurrencyStates(states: unknown): Buffer {
     // The old code supports both array-of-objects and object-map formats
-    let items: Array<Record<string, unknown>>;
+    let items: Array<Record<string, ICoinbaseCurrencyState> | ICoinbaseCurrencyState>;
     if (Array.isArray(states)) {
-        items = states;
+        items = states as Array<Record<string, ICoinbaseCurrencyState>>;
     } else if (states && typeof states === 'object') {
         // Object format: { iAddr: state, ... } → array of single-key objects
-        items = Object.entries(states as Record<string, unknown>).map(
-            ([, v]) => v as Record<string, unknown>,
-        );
+        items = Object.values(states as Record<string, ICoinbaseCurrencyState>);
     } else {
         items = [];
     }
 
     let out = writeCompactSize(items.length);
     for (const item of items) {
-        let stateObj: Record<string, unknown>;
+        let stateObj: ICoinbaseCurrencyState;
         if (Array.isArray(states)) {
             // Array format: each item is { iAddr: stateObj }. The map key is
             // NOT written — see the note above serializeCProofRootArray. The
             // currency state carries its own currencyid anyway.
-            const key = Object.keys(item)[0];
-            if (key === undefined) {
+            const wrapper = item as Record<string, ICoinbaseCurrencyState>;
+            const key = Object.keys(wrapper)[0];
+            const wrapped = key === undefined ? undefined : wrapper[key];
+            if (!wrapped) {
                 throw new Error('Currency state entry has no currency id key');
             }
-            stateObj = item[key] as Record<string, unknown>;
+            stateObj = wrapped;
         } else {
-            stateObj = item;
+            stateObj = item as ICoinbaseCurrencyState;
         }
         out = Buffer.concat([out, serializeCoinbaseCurrencyState(stateObj)]);
     }
@@ -293,7 +294,7 @@ function serializeCoinbaseCurrencyStates(states: unknown): Buffer {
  * accepted calldata: the no-key layout parses a real 1108-byte accepted
  * notarization to an exact fit. The same applies to currency states above.
  */
-function serializeCProofRootArray(roots: Array<Record<string, unknown>>): Buffer {
+function serializeCProofRootArray(roots: INotarizationProofRoot[]): Buffer {
     let out = writeCompactSize(roots.length);
     for (const item of roots) {
         out = Buffer.concat([out, writeUInt(item.version as number, 16)]);
@@ -315,7 +316,13 @@ function serializeCProofRootArray(roots: Array<Record<string, unknown>>): Buffer
 }
 
 /** Serialize nodes array. */
-function serializeNodes(nodes: Array<{ networkaddress: string; nodeidentity: string }>): Buffer {
+function serializeNodes(nodes: INotarizationNode[] | undefined): Buffer {
+    if (!nodes) {
+        // The legacy reads `.length` off this straight away
+        // (notarizationSerializer.js:156), so a notarization without nodes
+        // fails on both sides. Said by name rather than as a TypeError.
+        throw new Error('Notarization has no nodes to serialize');
+    }
     let out = writeCompactSize(nodes.length);
     for (const item of nodes) {
         const addr = Buffer.from(item.networkaddress, 'utf-8');
@@ -432,46 +439,36 @@ export class NotarizationCodec {
      * Serialize a notarization object to a `0x`-prefixed hex string.
      * Accepts the Verus daemon JSON format.
      */
-    static serialize(notarization: INotarization | Record<string, unknown>): string {
-        let out = writeVarInt(Number(notarization.version ?? 1));
+    static serialize(notarization: INotarization): string {
+        // No `?? 1`. The legacy is writeVarInt(notarization.version) with no
+        // default (notarizationSerializer.js:15), and writeVarInt returns a
+        // single 0x00 for any falsy input — so an absent version serializes
+        // as 0 there and would have serialized as 1 here. Number(undefined)
+        // is NaN, which writeVarInt also treats as falsy, so this matches on
+        // both the present and the absent path.
+        let out = writeVarInt(Number(notarization.version));
         out = Buffer.concat([out, writeVarInt(notarizationFlagsFromObj(notarization))]);
+        out = Buffer.concat([out, serializeCTransferDestination(notarization.proposer)]);
+        out = Buffer.concat([out, fromBase58Check(notarization.currencyid).hash]);
+        out = Buffer.concat([out, serializeCoinbaseCurrencyState(notarization.currencystate)]);
+        out = Buffer.concat([out, writeUInt(notarization.notarizationheight, 32)]);
         out = Buffer.concat([
             out,
-            serializeCTransferDestination(
-                notarization.proposer as { type: number; address: string },
-            ),
+            Buffer.from(reverseBytes(notarization.prevnotarizationtxid), 'hex'),
         ]);
-        out = Buffer.concat([out, fromBase58Check(notarization.currencyid as string).hash]);
+        out = Buffer.concat([out, writeUInt(notarization.prevnotarizationout, 32)]);
         out = Buffer.concat([
             out,
-            serializeCoinbaseCurrencyState(notarization.currencystate as Record<string, unknown>),
+            Buffer.from(reverseBytes(notarization.hashprevcrossnotarization), 'hex'),
         ]);
-        out = Buffer.concat([out, writeUInt(notarization.notarizationheight as number, 32)]);
-        out = Buffer.concat([
-            out,
-            Buffer.from(reverseBytes(notarization.prevnotarizationtxid as string), 'hex'),
-        ]);
-        out = Buffer.concat([out, writeUInt(notarization.prevnotarizationout as number, 32)]);
-        out = Buffer.concat([
-            out,
-            Buffer.from(reverseBytes(notarization.hashprevcrossnotarization as string), 'hex'),
-        ]);
-        out = Buffer.concat([out, writeUInt(notarization.prevheight as number, 32)]);
+        out = Buffer.concat([out, writeUInt(notarization.prevheight, 32)]);
         out = Buffer.concat([out, serializeCoinbaseCurrencyStates(notarization.currencystates)]);
-        out = Buffer.concat([
-            out,
-            serializeCProofRootArray(notarization.proofroots as Array<Record<string, unknown>>),
-        ]);
+        out = Buffer.concat([out, serializeCProofRootArray(notarization.proofroots)]);
         // Same dead `?? []` as in serializeCurrencyState: the assertion made
         // it unreachable. The legacy passes notarization.nodes straight into
         // serializeNodes (notarizationSerializer.js:38, :156), which reads
         // `.length`, so a notarization without nodes fails on both sides.
-        out = Buffer.concat([
-            out,
-            serializeNodes(
-                notarization.nodes as Array<{ networkaddress: string; nodeidentity: string }>,
-            ),
-        ]);
+        out = Buffer.concat([out, serializeNodes(notarization.nodes)]);
 
         return addHex(out.toString('hex'));
     }

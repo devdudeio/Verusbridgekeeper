@@ -12,6 +12,7 @@
  */
 
 import type { Mock } from 'vitest';
+import type { INotarization } from '../../src/serialization/types';
 
 /**
  * View a port method as the vitest mock backing it.
@@ -60,4 +61,16 @@ export function callArg<T = unknown>(
         );
     }
     return arg as T;
+}
+
+/**
+ * A JSON fixture as the daemon payload it stands in for.
+ *
+ * The fixtures are `import`ed JSON, so TypeScript infers their literal shape
+ * rather than INotarization. The assertion is the same one the RPC boundary
+ * makes in SubmitNotarizationHandler — the daemon's payload is untyped when
+ * it arrives — kept in one named place rather than repeated at each call.
+ */
+export function asNotarization(value: unknown): INotarization {
+    return value as INotarization;
 }
