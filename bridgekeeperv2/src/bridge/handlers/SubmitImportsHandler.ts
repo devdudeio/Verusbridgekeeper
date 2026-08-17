@@ -28,46 +28,92 @@ function addressToHex(addr: string): string {
 }
 
 /**
+ * The import structure as the daemon sends it, and as the contract wants it.
+ *
+ * conditionImport rewrites a payload in place: Verus i-addresses become
+ * 20-byte hex, currencyvalues (a map) becomes currencyvalue (a struct), and
+ * a destination grows destinationaddress/destinationtype next to its
+ * address/type. So one type has to describe both ends — the daemon's fields
+ * and the conditioned ones — which is why everything here is optional. That
+ * is not vagueness: it is what "this object is halfway through a rewrite"
+ * looks like written down.
+ *
+ * The field list is exactly what the code reads and writes. It was
+ * Record<string, unknown> with an `as string` at each access, which type-checks
+ * `t.destcurrencyid` and `t.destcurrencylD` identically.
+ */
+interface IImportDestination {
+    /** Verus address in, hex out. */
+    address?: string;
+    type?: number;
+    destinationaddress?: string;
+    destinationtype?: number;
+}
+
+interface IImportTransfer {
+    /** Daemon form: { [currencyid]: amount }. Removed by conditioning. */
+    currencyvalues?: Record<string, string | number | bigint>;
+    /** Contract form, written by conditioning. */
+    currencyvalue?: { currency: string; amount: bigint };
+    feecurrencyid?: string;
+    destcurrencyid?: string;
+    destsystemid?: string;
+    secondreserveid?: string;
+    exportto?: string;
+    /** Verus float in, satoshis out. */
+    fees?: string | bigint;
+    destination?: IImportDestination;
+    flags?: number;
+}
+
+interface IImportObject {
+    sourcesystemid?: string;
+    importcurrencyid?: string;
+    destinationsystemid?: string;
+    destinationcurrencyid?: string;
+    transfers?: IImportTransfer[];
+    txid?: string;
+}
+
+/**
  * Condition a submit-imports array: convert Verus addresses to ETH hex wherever
  * the contract expects them (currencyvalues, feecurrencyid, destcurrencyid,
  * destsystemid, secondreserveid, etc.).
  *
  * This mirrors the old `conditionSubmitImports` + `reshapeTransfers` + `fixETHObjects`.
  */
-function conditionImport(importObj: Record<string, unknown>): Record<string, unknown> {
+function conditionImport(importObj: IImportObject): IImportObject {
     const result = { ...importObj };
 
     // Convert top-level address fields
-    if (typeof result.sourcesystemid === 'string') {
-        result.sourcesystemid = addressToHex(result.sourcesystemid as string);
+    if (result.sourcesystemid !== undefined) {
+        result.sourcesystemid = addressToHex(result.sourcesystemid);
     }
-    if (typeof result.importcurrencyid === 'string') {
-        result.importcurrencyid = addressToHex(result.importcurrencyid as string);
+    if (result.importcurrencyid !== undefined) {
+        result.importcurrencyid = addressToHex(result.importcurrencyid);
     }
-    if (typeof result.destinationsystemid === 'string') {
-        result.destinationsystemid = addressToHex(result.destinationsystemid as string);
+    if (result.destinationsystemid !== undefined) {
+        result.destinationsystemid = addressToHex(result.destinationsystemid);
     }
-    if (typeof result.destinationcurrencyid === 'string') {
-        result.destinationcurrencyid = addressToHex(result.destinationcurrencyid as string);
+    if (result.destinationcurrencyid !== undefined) {
+        result.destinationcurrencyid = addressToHex(result.destinationcurrencyid);
     }
 
     // Condition transfers
-    if (Array.isArray(result.transfers)) {
-        result.transfers = (result.transfers as Array<Record<string, unknown>>).map(
-            conditionTransfer,
-        );
+    if (result.transfers) {
+        result.transfers = result.transfers.map(conditionTransfer);
     }
 
     return result;
 }
 
 /** Condition a single transfer object for contract submission. */
-function conditionTransfer(transfer: Record<string, unknown>): Record<string, unknown> {
+function conditionTransfer(transfer: IImportTransfer): IImportTransfer {
     const t = { ...transfer };
 
     // Convert currencyvalues → currencyvalue (single key/value for the contract struct)
-    if (t.currencyvalues && typeof t.currencyvalues === 'object' && !t.currencyvalue) {
-        const cv = t.currencyvalues as Record<string, string | number | bigint>;
+    if (t.currencyvalues && !t.currencyvalue) {
+        const cv = t.currencyvalues;
         const [firstKey] = Object.keys(cv);
         if (firstKey !== undefined) {
             const value = cv[firstKey];
@@ -82,32 +128,39 @@ function conditionTransfer(transfer: Record<string, unknown>): Record<string, un
     }
 
     // Convert address fields
-    if (typeof t.feecurrencyid === 'string')
-        t.feecurrencyid = addressToHex(t.feecurrencyid as string);
-    if (typeof t.destcurrencyid === 'string')
-        t.destcurrencyid = addressToHex(t.destcurrencyid as string);
-    if (typeof t.destsystemid === 'string') t.destsystemid = addressToHex(t.destsystemid as string);
-    if (typeof t.secondreserveid === 'string')
-        t.secondreserveid = addressToHex(t.secondreserveid as string);
-    if (typeof t.exportto === 'string') t.exportto = addressToHex(t.exportto as string);
+    if (t.feecurrencyid !== undefined) t.feecurrencyid = addressToHex(t.feecurrencyid);
+    if (t.destcurrencyid !== undefined) t.destcurrencyid = addressToHex(t.destcurrencyid);
+    if (t.destsystemid !== undefined) t.destsystemid = addressToHex(t.destsystemid);
+    if (t.secondreserveid !== undefined) t.secondreserveid = addressToHex(t.secondreserveid);
+    if (t.exportto !== undefined) t.exportto = addressToHex(t.exportto);
 
     // Fees to bigint
-    if (typeof t.fees === 'string') t.fees = verusFloatToSats(t.fees as string);
+    if (typeof t.fees === 'string') t.fees = verusFloatToSats(t.fees);
 
-    // Condition destination
-    if (t.destination && typeof t.destination === 'object') {
-        const dest = t.destination as Record<string, unknown>;
-        if (typeof dest.address === 'string' && !dest.address.startsWith('0x')) {
-            try {
-                dest.destinationaddress =
-                    '0x' + fromBase58Check(dest.address as string).hash.toString('hex');
-            } catch {
+    // Condition destination.
+    //
+    // Where the previous code assigned `dest.address` unconditionally, an
+    // absent address wrote the key holding undefined; it is now left absent.
+    // Both mean "no usable destination address" and both fail the same way in
+    // the ABI encoder, but absent is the honest shape.
+    if (t.destination) {
+        const dest = t.destination;
+        if (dest.address !== undefined) {
+            if (dest.address.startsWith('0x')) {
                 dest.destinationaddress = dest.address;
+            } else {
+                try {
+                    dest.destinationaddress =
+                        '0x' + fromBase58Check(dest.address).hash.toString('hex');
+                } catch {
+                    dest.destinationaddress = dest.address;
+                }
             }
-        } else {
-            dest.destinationaddress = dest.address;
         }
-        dest.destinationtype = dest.type ?? dest.destinationtype;
+        const destinationtype = dest.type ?? dest.destinationtype;
+        if (destinationtype !== undefined) {
+            dest.destinationtype = destinationtype;
+        }
         t.destination = dest;
     }
 
@@ -151,7 +204,9 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
         }
 
         try {
-            const importObj = conditionImport(params[0] as Record<string, unknown>);
+            // The daemon's payload is untyped when it arrives; this is the
+            // boundary where it is claimed to be an import structure.
+            const importObj = conditionImport(params[0] as IImportObject);
             const delegator = this.deps.contracts.getDelegator();
 
             // Check if already processed
