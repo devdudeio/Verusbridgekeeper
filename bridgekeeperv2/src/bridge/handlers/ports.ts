@@ -24,6 +24,7 @@ import type { ethers } from 'ethers';
 import type { Ticker } from '../../types/common';
 // A type-only module — no implementation is pulled in by depending on it.
 import type { ITransactionResult } from '../../ethereum/types';
+import type { IDelegatorContract } from '../../ethereum/delegator';
 
 /**
  * A TTL'd key/value store as handlers see it.
@@ -69,9 +70,9 @@ export interface IProviderPort {
 /** The contracts a handler can reach. */
 export interface IContractsPort {
     /** Signer-bound. Only for handlers that send. */
-    getDelegator(): ethers.Contract;
+    getDelegator(): IDelegatorContract;
     /** Read-only. Everything else. */
-    getDelegatorReadOnly(): ethers.Contract;
+    getDelegatorReadOnly(): IDelegatorContract;
 }
 
 /** Submitting a transaction. */

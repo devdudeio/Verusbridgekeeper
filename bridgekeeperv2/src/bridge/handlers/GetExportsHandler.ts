@@ -82,10 +82,13 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
         const previousStartHeight: bigint = await delegator.exportHeights(heightstart);
 
         // Get all ready export sets in the range
-        const exportSets: IContractExportSet[] = await delegator.getReadyExportsByRange(
+        // The contract returns a decoded tuple array; its element shape is a
+        // bridge-layer type, so the assertion happens here rather than in the
+        // contract's declaration.
+        const exportSets = (await delegator.getReadyExportsByRange(
             previousStartHeight,
             heightend,
-        );
+        )) as IContractExportSet[];
 
         for (const exportSet of exportSets) {
             const transfers = exportSet.transfers as unknown as IContractTransfer[];
