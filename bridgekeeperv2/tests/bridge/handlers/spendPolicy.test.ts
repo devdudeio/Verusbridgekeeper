@@ -65,11 +65,20 @@ describe('spend policy', () => {
         });
         vi.spyOn(console, 'error').mockImplementation(() => {});
 
-        // The brake is not applied, so the handler gets as far as serializing
-        // the (deliberately malformed) notarization and fails there instead.
-        await expect(
-            new SubmitNotarizationHandler(deps).handle(NOTARIZATION_PARAMS),
-        ).rejects.toThrow(/type/);
+        // The brake is not applied, so the handler proceeds past it. Assert
+        // that directly rather than depending on the incidental text of
+        // whatever error the malformed payload happens to produce next.
+        let message = '';
+        try {
+            const r = (await new SubmitNotarizationHandler(deps).handle(
+                NOTARIZATION_PARAMS,
+            )) as Record<string, unknown>;
+            message = String(r?.message ?? '');
+        } catch (err) {
+            message = err instanceof Error ? err.message : String(err);
+        }
+
+        expect(message).not.toMatch(/disabled/i);
     });
 
     it('permits spending when neither switch is set', async () => {

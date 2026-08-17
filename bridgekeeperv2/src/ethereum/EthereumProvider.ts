@@ -12,6 +12,12 @@ import { IProviderOptions } from './types';
  * interface doesn't expose it. We use this to type-narrow the raw WebSocket
  * for heartbeat without importing ws as a direct dependency.
  */
+/**
+ * Floor for the reconnect interval. A configured 0 would turn the retry loop
+ * into a busy loop against a dead endpoint.
+ */
+const MIN_RECONNECT_INTERVAL_MS = 100;
+
 interface RawWebSocket extends ethers.WebSocketLike {
     ping(data?: unknown, mask?: boolean, cb?: (err: Error) => void): void;
     on(event: string, listener: (...args: unknown[]) => void): this;
@@ -386,7 +392,9 @@ export class EthereumProvider {
      */
     private backoffMs(): number {
         const exponent = Math.max(0, this.reconnectAttempts - 1);
-        const delay = this.options.reconnectIntervalMs * 2 ** exponent;
+        const base = Math.max(MIN_RECONNECT_INTERVAL_MS, this.options.reconnectIntervalMs);
+        const delay = base * 2 ** exponent;
+        // 2 ** large is Infinity; Math.min then yields the cap.
         return Math.min(delay, this.options.maxReconnectIntervalMs);
     }
 }
