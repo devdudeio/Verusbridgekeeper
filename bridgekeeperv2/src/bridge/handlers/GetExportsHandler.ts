@@ -11,18 +11,11 @@ import { IRpcHandler } from '../../types/rpc';
 import {
     IGetExportsResult,
     IHandlerDependencies,
-    ICrossChainExportInfo,
-    IOutboundTransfer,
-    IOutboundDestination,
     IContractExportSet,
     IContractTransfer,
 } from './types';
-import {
-    FLAG_IMPORT_TO_SOURCE,
-    TRANSFER_TYPE_ETH,
-    getChainConfig,
-} from '../../config/constants';
-import { removeHexPrefix, reverseHex, padHex } from '../../utils/hex';
+import { FLAG_IMPORT_TO_SOURCE, getChainConfig } from '../../config/constants';
+import { removeHexPrefix, reverseHex } from '../../utils/hex';
 import { requireParams, asString, asHeight } from '../../utils/params';
 import {
     createCrossChainExport,
@@ -30,36 +23,7 @@ import {
     createOutboundTransfers,
 } from '../../serialization/CrossChainExportCodec';
 import { serializeEthFullProof } from '../../serialization/EthProofSerializer';
-import {
-    writeVarInt,
-    writeCompactSize,
-    uint64ToVerusFloat,
-    SATS_PER_COIN,
-} from '../../serialization/primitives';
-import {
-    toBase58Check,
-    fromBase58Check,
-} from 'verus-typescript-primitives';
-import { I_ADDRESS_VERSION as I_ADDR_VERSION } from '../../config/vdxf-constants';
 
-/** Transfer flag: cross-system transfer */
-const CROSS_SYSTEM = 0x40;
-/** Transfer flag: reserve-to-reserve conversion */
-const RESERVE_TO_RESERVE = 0x400;
-/** Destination type: R-address (PKH, version byte 2) */
-const R_ADDRESS_TYPE = 2;
-/** Destination type: I-address (ID, version byte 4) */
-const I_ADDRESS_TYPE = 4;
-/** Destination type: ETH address (version byte 9) */
-const ETH_ADDRESS_TYPE = 9;
-/** Destination type mask (lower 7 bits) */
-const ADDRESS_TYPE_MASK = 0x7f;
-/** Destination flag: has auxiliary destinations */
-const FLAG_DEST_AUX = 64;
-/** uint160 (20 bytes) address length */
-const UINT160_LENGTH = 20;
-/** Destination type: register currency */
-const DEST_REGISTERCURRENCY = 6;
 /** Solidity slot of the delegator's readyExports mapping. */
 const READY_EXPORTS_SLOT = 0;
 

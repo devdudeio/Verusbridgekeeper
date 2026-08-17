@@ -42,9 +42,6 @@ describe('SubmitImportsHandler', () => {
     });
 
     it('should condition transfers with address conversion', async () => {
-        const delegator = deps.contracts.getDelegator();
-        const submitImportsMock = delegator.submitImports as any;
-
         const importObj = {
             sourcesystemid: 'iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq',
             importcurrencyid: 'iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm',

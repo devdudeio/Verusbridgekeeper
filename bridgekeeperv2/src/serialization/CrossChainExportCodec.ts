@@ -16,7 +16,7 @@ import {
     IOutboundDestination,
     IContractTransfer,
 } from '../bridge/handlers/types';
-import { FLAG_IMPORT_TO_SOURCE, getChainConfig } from '../config/constants';
+import { getChainConfig } from '../config/constants';
 import { removeHexPrefix, reverseHex } from '../utils/hex';
 import { writeVarInt, writeCompactSize, uint64ToVerusFloat, SATS_PER_COIN } from './primitives';
 import { toBase58Check, fromBase58Check } from 'verus-typescript-primitives';

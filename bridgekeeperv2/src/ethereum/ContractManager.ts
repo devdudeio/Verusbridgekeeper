@@ -14,7 +14,6 @@ export class ContractManager {
     private provider: EthereumProvider;
     private delegatorAddress: string;
     private delegatorContract: ethers.Contract | null = null;
-    private subContracts: Map<ContractType, ethers.Contract> = new Map();
     private delegatorAbi: ethers.InterfaceAbi | null = null;
 
     constructor(provider: EthereumProvider, delegatorAddress: string) {

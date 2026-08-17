@@ -85,13 +85,13 @@ export class IdentityTool implements ICliTool {
                     await this.revokeWithMain(delegator, wallet, inquirer, chalk);
                     break;
                 case 'recover':
-                    await this.recoverWithRecovery(delegator, wallet, ctx, inquirer, chalk);
+                    await this.recoverWithRecovery(delegator, ctx, inquirer, chalk);
                     break;
                 case 'submit-revoke':
-                    await this.submitMultisigRevoke(delegator, wallet, inquirer, chalk);
+                    await this.submitMultisigRevoke(delegator, inquirer, chalk);
                     break;
                 case 'submit-recover':
-                    await this.submitMultisigRecover(delegator, wallet, inquirer, chalk);
+                    await this.submitMultisigRecover(delegator, inquirer, chalk);
                     break;
             }
         } finally {
@@ -133,7 +133,6 @@ export class IdentityTool implements ICliTool {
     /** Recover a notary using the recovery address — requires Verus daemon for signing */
     private async recoverWithRecovery(
         delegator: ethers.Contract,
-        wallet: ethers.Wallet,
         ctx: IToolContext,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
@@ -355,7 +354,6 @@ export class IdentityTool implements ICliTool {
     /** Submit a multisig revoke from a JSON file */
     private async submitMultisigRevoke(
         delegator: ethers.Contract,
-        wallet: ethers.Wallet,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -396,7 +394,6 @@ export class IdentityTool implements ICliTool {
     /** Submit a multisig recover from a JSON file */
     private async submitMultisigRecover(
         delegator: ethers.Contract,
-        wallet: ethers.Wallet,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {

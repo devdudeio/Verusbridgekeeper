@@ -30,7 +30,6 @@ const log = createLogger(undefined, { component: 'keeper' });
 export class BridgeKeeper {
     private rpcServer: RpcServer | null = null;
     private bridgeService: BridgeService | null = null;
-    private configManager: ConfigManager | null = null;
     private cache: CacheManager | null = null;
 
     /**
@@ -68,7 +67,6 @@ export class BridgeKeeper {
             // --- Config ---
             const configManager = new ConfigManager(config.ticker ?? 'VRSC');
             const confData = await configManager.load();
-            this.configManager = configManager;
 
             // Fail fast, naming the conf key. Everything below this point
             // reports a misconfiguration as a library-internal message that

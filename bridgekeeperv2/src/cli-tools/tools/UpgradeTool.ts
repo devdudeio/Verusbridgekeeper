@@ -58,9 +58,9 @@ export class UpgradeTool implements ICliTool {
                 console.log(chalk.yellow('\u26A0 ' + NO_KEY_MESSAGE));
                 return;
             }
-            const { provider, wallet, delegator } = await createToolProvider(ctx);
+            const { provider, delegator } = await createToolProvider(ctx);
             try {
-                await this.upgradeContracts(delegator, wallet, provider, inquirer, chalk);
+                await this.upgradeContracts(delegator, inquirer, chalk);
             } finally {
                 await provider.destroy();
             }
@@ -73,7 +73,7 @@ export class UpgradeTool implements ICliTool {
         try {
             switch (action) {
                 case 'hash':
-                    await this.getContractHash(delegator, provider, inquirer, chalk);
+                    await this.getContractHash(delegator, inquirer, chalk);
                     break;
                 case 'votes':
                     await this.countVotes(delegator, chalk);
@@ -87,7 +87,6 @@ export class UpgradeTool implements ICliTool {
     /** Compute the keccak256 hash of a proposed contract upgrade */
     private async getContractHash(
         delegator: ethers.Contract,
-        provider: ethers.WebSocketProvider,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -154,8 +153,6 @@ export class UpgradeTool implements ICliTool {
     /** Submit a contract upgrade transaction */
     private async upgradeContracts(
         delegator: ethers.Contract,
-        wallet: ethers.Wallet,
-        provider: ethers.WebSocketProvider,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
