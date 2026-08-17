@@ -2,6 +2,14 @@
  * Bridge handler type definitions.
  */
 
+import type {
+    IProviderPort,
+    IContractsPort,
+    ITxSenderPort,
+    ICachePort,
+    IConfigPort,
+} from './ports';
+
 
 /** Result from getinfo handler */
 export interface IGetInfoResult {
@@ -131,13 +139,22 @@ export interface ISpendPolicy {
     submissionsDisabled: boolean;
 }
 
-/** Base handler dependencies (injected into all handlers) */
+/**
+ * Base handler dependencies (injected into all handlers).
+ *
+ * Typed against the interfaces in ./ports, not against the five
+ * implementation classes. Naming the classes made the seam untestable: a
+ * double of the methods handlers call is not an EthereumProvider, so every
+ * mock had to be cast with `as any` and nothing at the seam was checked. The
+ * concrete classes satisfy these structurally — no `implements` needed — and
+ * so does a mock.
+ */
 export interface IHandlerDependencies {
     /** Operator spend inhibitors; handlers must consult these before sending. */
     policy: ISpendPolicy;
-    provider: import('../../ethereum/EthereumProvider').EthereumProvider;
-    contracts: import('../../ethereum/ContractManager').ContractManager;
-    txSender: import('../../ethereum/TransactionSender').TransactionSender;
-    cache: import('../../cache/CacheManager').CacheManager;
-    config: import('../../config/ConfigManager').ConfigManager;
+    provider: IProviderPort;
+    contracts: IContractsPort;
+    txSender: ITxSenderPort;
+    cache: ICachePort;
+    config: IConfigPort;
 }
