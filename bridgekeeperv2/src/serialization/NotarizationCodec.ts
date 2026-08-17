@@ -33,6 +33,7 @@ import {
 } from './primitives';
 import type {
     INotarization,
+    IReserveCurrency,
     INotarizationProofRoot,
     INotarizationNode,
     ICurrencyState,
@@ -476,9 +477,11 @@ export class NotarizationCodec {
     /**
      * Deserialize a hex notarization into the Verus daemon JSON format.
      */
-    static deserialize(hex: string): Record<string, unknown> {
+    static deserialize(hex: string): INotarization {
         const r = new BufReader(Buffer.from(removeHex(hex), 'hex'));
-        const result: Record<string, unknown> = {};
+        // Partial while it is being filled, in wire order — see
+        // deserializeCurrencyState for why this is not one object literal.
+        const result: Partial<INotarization> = {};
 
         result.version = r.readVarInt();
         const flags = r.readVarInt();
@@ -523,7 +526,7 @@ export class NotarizationCodec {
         // nodes
         result.nodes = deserializeProofNodes(r);
 
-        return result;
+        return result as INotarization;
     }
 }
 
@@ -558,40 +561,43 @@ function deserializeCTransferDestination(r: BufReader): { type: number; address:
     return { type, address };
 }
 
-function deserializeCoinbaseCurrencyState(r: BufReader): Record<string, unknown> {
-    const state = deserializeCurrencyState(r);
+function deserializeCoinbaseCurrencyState(r: BufReader): ICoinbaseCurrencyState {
+    // Built through Partial rather than as one literal: every read below
+    // advances the reader, so the assignments have to stay in wire order and
+    // an object literal would invite reordering them.
+    const state = deserializeCurrencyState(r) as Partial<ICoinbaseCurrencyState>;
 
     state.primarycurrencyout = uint64ToVerusFloat(r.readBigInt64LE());
     state.preconvertedout = uint64ToVerusFloat(r.readBigInt64LE());
     state.primarycurrencyfees = uint64ToVerusFloat(r.readBigInt64LE());
     state.primarycurrencyconversionfees = uint64ToVerusFloat(r.readBigInt64LE());
 
-    const currencyItems = (
-        isFractional(state.flags as number) ? state.reservecurrencies : state.launchcurrencies
-    ) as Array<{ currencyid: string }>;
+    const currencyItems = isFractional(state.flags ?? 0)
+        ? state.reservecurrencies
+        : state.launchcurrencies;
 
-    state.currencies = deserializeCurrenciesMap(r, currencyItems);
+    state.currencies = deserializeCurrenciesMap(r, currencyItems ?? []);
 
-    return state;
+    return state as ICoinbaseCurrencyState;
 }
 
-function deserializeCurrencyState(r: BufReader): Record<string, unknown> {
-    const state: Record<string, unknown> = {};
+function deserializeCurrencyState(r: BufReader): ICurrencyState {
+    const state: Partial<ICurrencyState> = {};
     state.version = r.readUInt16LE();
     state.flags = r.readUInt16LE();
     state.currencyid = hexToIAddress(r.readUInt160Hex());
 
-    const frac = isFractional(state.flags as number);
+    const frac = isFractional(state.flags);
     const ids = deserializeReserveCurrenciesArray(r);
     const weights = deserializeReserveWeightsArray(r);
     const reserves = deserializeReservesArray(r);
 
-    const items: Array<Record<string, unknown>> = [];
+    const items: IReserveCurrency[] = [];
     for (let i = 0; i < ids.length; i++) {
         items.push({
-            currencyid: ids[i],
-            weight: weights[i],
-            reserves: reserves[i],
+            currencyid: ids[i] ?? '',
+            weight: weights[i] ?? '',
+            reserves: reserves[i] ?? '',
         });
     }
 
@@ -605,7 +611,7 @@ function deserializeCurrencyState(r: BufReader): Record<string, unknown> {
     state.emitted = uint64ToVerusFloat(BigInt(r.readVarInt()));
     state.supply = uint64ToVerusFloat(BigInt(r.readVarInt()));
 
-    return state;
+    return state as ICurrencyState;
 }
 
 function deserializeReserveCurrenciesArray(r: BufReader): string[] {
@@ -638,7 +644,10 @@ function deserializeReservesArray(r: BufReader): string[] {
 function deserializeCurrenciesMap(
     r: BufReader,
     currencyItems: Array<{ currencyid: string }>,
-): Record<string, Record<string, string>> {
+): Record<string, ICurrencyStateEntry> {
+    // `satisfies`, not a plain array: these names index ICurrencyStateEntry,
+    // and the read order below is the wire order. A typo or a missing field
+    // is a compile error rather than a silently absent value.
     const fields64 = [
         'reservein',
         'primarycurrencyin',
@@ -646,11 +655,14 @@ function deserializeCurrenciesMap(
         'lastconversionprice',
         'viaconversionprice',
         'fees',
-    ];
-    const fields32 = ['priorweights'];
-    const fieldsConv = ['conversionfees'];
+    ] satisfies Array<keyof ICurrencyStateEntry>;
+    const fields32 = ['priorweights'] satisfies Array<keyof ICurrencyStateEntry>;
+    const fieldsConv = ['conversionfees'] satisfies Array<keyof ICurrencyStateEntry>;
 
-    const result: Record<string, Record<string, string>> = {};
+    // Built up field by field, in wire order: the reads below must happen in
+    // the order the format defines them, so each currency starts empty and is
+    // filled as its arrays are read.
+    const result: Record<string, Partial<ICurrencyStateEntry>> = {};
     for (const item of currencyItems) {
         result[item.currencyid] = {};
     }
@@ -659,7 +671,7 @@ function deserializeCurrenciesMap(
     // element the count announces, even one whose currency is not in
     // currencyItems — skipping the read would desynchronise everything after
     // it — so the bounds check guards the assignment, not the read.
-    const assign = (index: number, field: string, value: string): void => {
+    const assign = (index: number, field: keyof ICurrencyStateEntry, value: string): void => {
         const item = currencyItems[index];
         if (!item) return;
         const target = result[item.currencyid];
@@ -688,27 +700,28 @@ function deserializeCurrenciesMap(
         }
     }
 
-    return result;
+    return result as Record<string, ICurrencyStateEntry>;
 }
 
-function deserializeCoinbaseCurrencyStates(r: BufReader): Array<Record<string, unknown>> {
+function deserializeCoinbaseCurrencyStates(
+    r: BufReader,
+): Array<Record<string, ICoinbaseCurrencyState>> {
     const count = r.readCompactSize();
-    const result: Array<Record<string, unknown>> = [];
+    const result: Array<Record<string, ICoinbaseCurrencyState>> = [];
     for (let i = 0; i < count; i++) {
         // No map key on the wire; the state's own currencyid supplies it.
         const state = deserializeCoinbaseCurrencyState(r);
-        const currencyid = state.currencyid as string;
-        result.push({ [currencyid]: state });
+        result.push({ [state.currencyid]: state });
     }
     return result;
 }
 
-function deserializeProofRoots(r: BufReader): Array<Record<string, unknown>> {
+function deserializeProofRoots(r: BufReader): INotarizationProofRoot[] {
     const count = r.readCompactSize();
-    const roots: Array<Record<string, unknown>> = [];
+    const roots: INotarizationProofRoot[] = [];
     for (let i = 0; i < count; i++) {
         // No map key on the wire; each entry begins with its version.
-        const root: Record<string, unknown> = {};
+        const root: Partial<INotarizationProofRoot> = {};
         root.version = r.readUInt16LE();
         root.type = r.readUInt16LE();
         root.systemid = hexToIAddress(r.readUInt160Hex());
@@ -716,10 +729,10 @@ function deserializeProofRoots(r: BufReader): Array<Record<string, unknown>> {
         root.stateroot = reverseBytes(r.readUInt256Hex());
         root.blockhash = reverseBytes(r.readUInt256Hex());
         root.power = reverseBytes(r.readUInt256Hex());
-        if ((root.type as number) === 2) {
+        if (root.type === 2) {
             root.gasprice = uint64ToVerusFloat(r.readBigInt64LE());
         }
-        roots.push(root);
+        roots.push(root as INotarizationProofRoot);
     }
     return roots;
 }
