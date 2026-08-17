@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import { GetLastImportFromHandler } from '../../../src/bridge/handlers/GetLastImportFromHandler';
 import { createMockDeps } from './helpers';
+import { callArg } from '../../helpers';
 
 const FIXED_KEY = '0x00000000000000000000000037256eef64a0bf17344bcb0cbfcde4bea6746347';
 const SPECIAL = '0x85a7dE2278E52327471e174AeeB280cdFdC6A68a';
@@ -26,7 +27,7 @@ describe('GetLastImportFromHandler txid selection', () => {
     it('uses the fixed key on an ordinary deployment', async () => {
         const deps = createMockDeps();
         await new GetLastImportFromHandler(deps).handle([]);
-        expect(delegatorOf(deps).lastImportInfo.mock.calls[0][0]).toBe(FIXED_KEY);
+        expect(callArg(delegatorOf(deps).lastImportInfo, 0, 0)).toBe(FIXED_KEY);
     });
 
     it('reads the txid from the contract on the deployment that needs it', async () => {
@@ -37,6 +38,6 @@ describe('GetLastImportFromHandler txid selection', () => {
 
         await new GetLastImportFromHandler(deps).handle([]);
 
-        expect(delegator.lastImportInfo.mock.calls[0][0]).toBe('0x' + 'ab'.repeat(32));
+        expect(callArg(delegator.lastImportInfo, 0, 0)).toBe('0x' + 'ab'.repeat(32));
     });
 });

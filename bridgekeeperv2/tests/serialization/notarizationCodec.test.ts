@@ -17,6 +17,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { NotarizationCodec } from '../../src/serialization/NotarizationCodec';
+import { at } from '../helpers';
 
 /**
  * `check2` — notarization object from notarizationSerializer.js lines 539–693.
@@ -377,7 +378,7 @@ describe('NotarizationCodec', () => {
             const hex = NotarizationCodec.serialize(check2);
             const parsed = NotarizationCodec.deserialize(hex);
             const states = parsed.currencystates as Array<Record<string, unknown>>;
-            const bridge = Object.values(states[1])[0] as Record<string, unknown>;
+            const bridge = Object.values(at(states, 1))[0] as Record<string, unknown>;
             expect(bridge.supply).toBe('1000000.00000000');
         });
 

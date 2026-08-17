@@ -14,6 +14,7 @@ import {
     ETHNODE_PLACEHOLDER,
 } from '../../src/config/validate';
 import type { IConfFile } from '../../src/config/types';
+import { at } from '../helpers';
 
 const VALID: IConfFile = {
     rpcuser: 'user',
@@ -54,7 +55,7 @@ describe('validateConfFile', () => {
         // (confFile.js:203).
         const problems = validateConfFile({ ...VALID, ethnode: 'http://node.example.invalid' });
         expect(problems.map((p) => p.field)).toContain('ethnode');
-        expect(problems[0].message).toMatch(/websocket/i);
+        expect(at(problems, 0).message).toMatch(/websocket/i);
     });
 
     it('accepts ws:// as well as wss://', () => {

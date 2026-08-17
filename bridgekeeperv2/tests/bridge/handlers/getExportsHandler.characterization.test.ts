@@ -21,6 +21,7 @@ import { GetExportsHandler } from '../../../src/bridge/handlers/GetExportsHandle
 import { createMockDeps } from './helpers';
 import { GETEXPORTS_PARAMS } from '../../fixtures/exportSet';
 import type { IHandlerDependencies } from '../../../src/bridge/handlers/types';
+import { at, callArg } from '../../helpers';
 
 describe('GetExportsHandler (characterization)', () => {
     let deps: IHandlerDependencies;
@@ -40,17 +41,17 @@ describe('GetExportsHandler (characterization)', () => {
         const result = await handler.handle(GETEXPORTS_PARAMS);
         // The proof blob is the consensus-relevant output: serialized ETH
         // storage proof followed by the VDXF-wrapped cross-chain export.
-        expect(result[0].partialtransactionproof).toMatchSnapshot();
+        expect(at(result, 0).partialtransactionproof).toMatchSnapshot();
     });
 
     it('pins the exportinfo the daemon receives', async () => {
         const result = await handler.handle(GETEXPORTS_PARAMS);
-        expect(result[0].exportinfo).toMatchSnapshot();
+        expect(at(result, 0).exportinfo).toMatchSnapshot();
     });
 
     it('pins the outbound transfer list', async () => {
         const result = await handler.handle(GETEXPORTS_PARAMS);
-        expect(result[0].transfers).toMatchSnapshot();
+        expect(at(result, 0).transfers).toMatchSnapshot();
     });
 
     it('requests the storage proof for the export start height at the range end block', async () => {
@@ -97,8 +98,8 @@ describe('GetExportsHandler (characterization)', () => {
             mock: { calls: unknown[][] };
         };
         // 1000 and 1010 as numbers, not the strings that were passed in.
-        expect(getStorageProof.mock.calls[0][1]).toBe(1000);
-        expect(getStorageProof.mock.calls[0][3]).toBe(1010);
+        expect(callArg(getStorageProof, 0, 1)).toBe(1000);
+        expect(callArg(getStorageProof, 0, 3)).toBe(1010);
     });
 
     it('rejects a range whose end is below its start', async () => {

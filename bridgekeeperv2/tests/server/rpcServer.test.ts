@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as http from 'http';
 import { RpcServer } from '../../src/server/RpcServer';
 import { RpcRouter } from '../../src/server/RpcRouter';
+import { at } from '../helpers';
 
 const USER = 'user';
 const PASS = 'pass';
@@ -235,7 +236,7 @@ describe('RpcServer queue and timeout', () => {
 
         const shed = results.filter((r) => r.status === 503);
         expect(shed.length).toBeGreaterThan(0);
-        expect((shed[0].body.result as { message: string }).message).toMatch(/busy/);
+        expect((at(shed, 0).body.result as { message: string }).message).toMatch(/busy/);
 
         // The ones that were accepted fail on the handler timeout, not by
         // hanging forever.

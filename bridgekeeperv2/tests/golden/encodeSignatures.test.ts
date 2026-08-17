@@ -16,6 +16,7 @@ import { I_ADDR_VERSION } from 'verus-typescript-primitives/dist/constants/vdxf'
 import { encodeSignatures, splitSignature } from '../../src/bridge/handlers/SubmitNotarizationHandler';
 
 import chainVectors from './fixtures/real-notarization-sepolia.json';
+import { at } from '../helpers';
 
 const ACCEPTED = chainVectors.accepted_signature_blob_hex;
 
@@ -37,20 +38,28 @@ describe('golden: encodeSignatures against accepted calldata', () => {
     it('reproduces the signature blob the contract accepted', () => {
         // Recover the five arrays from the accepted blob.
         const offsets = [0, 1, 2, 3, 4].map((i) => parseInt(word(ACCEPTED, i), 16));
-        const [vs, rs, ss, heights, notaries] = offsets.map((o) => readArray(ACCEPTED, o));
+        // Read out by index rather than destructuring: under
+        // noUncheckedIndexedAccess a destructured element is `T | undefined`,
+        // which would push the check into every use below.
+        const arrays = offsets.map((o) => readArray(ACCEPTED, o));
+        const vs = at(arrays, 0);
+        const rs = at(arrays, 1);
+        const ss = at(arrays, 2);
+        const heights = at(arrays, 3);
+        const notaries = at(arrays, 4);
 
         // Rebuild the handler's input. Notary keys are i-addresses; the
         // handler converts them back to the 20-byte hash internally.
         const signatures: Record<string, { signatures: string[]; blockheight: number }> = {};
         for (let i = 0; i < vs.length; i++) {
-            const v = parseInt(vs[i], 16);
+            const v = parseInt(at(vs, i), 16);
             const iAddr = toBase58Check(
-                Buffer.from(notaries[i].slice(24), 'hex'),
+                Buffer.from(at(notaries, i).slice(24), 'hex'),
                 I_ADDR_VERSION,
             );
             signatures[iAddr] = {
-                signatures: ['0x' + v.toString(16).padStart(2, '0') + rs[i] + ss[i]],
-                blockheight: parseInt(heights[i], 16),
+                signatures: ['0x' + v.toString(16).padStart(2, '0') + at(rs, i) + at(ss, i)],
+                blockheight: parseInt(at(heights, i), 16),
             };
         }
 

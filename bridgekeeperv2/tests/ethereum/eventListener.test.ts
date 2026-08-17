@@ -8,6 +8,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { EventListener } from '../../src/ethereum/EventListener';
+import { callArg } from '../helpers';
 
 function makeHarness() {
     const on = vi.fn(async (..._args: unknown[]) => {});
@@ -36,8 +37,8 @@ describe('EventListener', () => {
         await h.listener.start();
 
         expect(h.on).toHaveBeenCalledTimes(2);
-        expect(h.on.mock.calls[0][0]).toBe('block');
-        expect(h.on.mock.calls[1][0]).toMatchObject({ address: '0xdelegator' });
+        expect(callArg(h.on, 0, 0)).toBe('block');
+        expect(callArg(h.on, 1, 0)).toMatchObject({ address: '0xdelegator' });
     });
 
     it('removes exactly what it subscribed', async () => {
@@ -46,10 +47,10 @@ describe('EventListener', () => {
         await h.listener.stop();
 
         expect(h.off).toHaveBeenCalledTimes(2);
-        expect(h.off.mock.calls[0][0]).toBe('block');
-        expect(h.off.mock.calls[0][1]).toBe(h.on.mock.calls[0][1]);
-        expect(h.off.mock.calls[1][0]).toBe(h.on.mock.calls[1][0]);
-        expect(h.off.mock.calls[1][1]).toBe(h.on.mock.calls[1][1]);
+        expect(callArg(h.off, 0, 0)).toBe('block');
+        expect(callArg(h.off, 0, 1)).toBe(callArg(h.on, 0, 1));
+        expect(callArg(h.off, 1, 0)).toBe(callArg(h.on, 1, 0));
+        expect(callArg(h.off, 1, 1)).toBe(callArg(h.on, 1, 1));
     });
 
     it('does not remove other subscribers listeners', async () => {
@@ -83,8 +84,8 @@ describe('EventListener', () => {
         await expect(h.listener.start()).rejects.toThrow(/subscription refused/);
 
         expect(h.off).toHaveBeenCalledTimes(1);
-        expect(h.off.mock.calls[0][0]).toBe('block');
-        expect(h.off.mock.calls[0][1]).toBe(h.on.mock.calls[0][1]);
+        expect(callArg(h.off, 0, 0)).toBe('block');
+        expect(callArg(h.off, 0, 1)).toBe(callArg(h.on, 0, 1));
     });
 
     it('stays stoppable when the provider is already gone', async () => {
