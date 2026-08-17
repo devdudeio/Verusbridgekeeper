@@ -25,11 +25,9 @@ export interface IRpcError {
     data?: unknown;
 }
 
-/** Handler interface for RPC methods */
-export interface IRpcHandler<TParams = unknown, TResult = unknown> {
-    readonly method: string;
-    handle(params: TParams): Promise<TResult>;
-}
+// IRpcHandler now lives in types/rpc.ts: the domain needs it, and the domain
+// should not import the transport layer to get its core contract.
+export type { IRpcHandler } from '../types/rpc';
 
 /** Server configuration for the HTTP RPC server */
 export interface IServerConfig {

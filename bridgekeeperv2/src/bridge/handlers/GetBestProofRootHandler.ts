@@ -15,7 +15,7 @@
  * Results are throttled with a 20 s cooldown on the block-number cache.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IGetBestProofRootResult, IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 import { requireParams, asObject, asArray } from '../../utils/params';

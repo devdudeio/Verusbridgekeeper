@@ -34,6 +34,7 @@ import {
     uint64ToVerusFloat,
     verusFloatToSats as convertToInt64,
 } from './primitives';
+import type { INotarization } from './types';
 
 // ── Helpers ──────────────────────────────────────────────────
 
@@ -330,7 +331,13 @@ function hexToIAddress(hex: string): string {
 }
 
 /** Compute notarization flags from boolean properties. */
-function notarizationFlagsFromObj(obj: Record<string, unknown>): number {
+function notarizationFlagsFromObj(obj: {
+    launchcleared?: unknown;
+    launchconfirmed?: unknown;
+    launchcomplete?: unknown;
+    refunding?: unknown;
+    contractupgrade?: unknown;
+}): number {
     let flags = obj.launchcleared ? FLAG_START_NOTARIZATION : 0;
     flags += obj.launchconfirmed ? FLAG_LAUNCH_CONFIRMED : 0;
     flags += obj.launchcomplete ? FLAG_LAUNCH_COMPLETE : 0;
@@ -346,7 +353,7 @@ export class NotarizationCodec {
      * Serialize a notarization object to a `0x`-prefixed hex string.
      * Accepts the Verus daemon JSON format.
      */
-    static serialize(notarization: Record<string, unknown>): string {
+    static serialize(notarization: INotarization | Record<string, unknown>): string {
         let out = writeVarInt(Number(notarization.version ?? 1));
         out = Buffer.concat([out, writeVarInt(notarizationFlagsFromObj(notarization))]);
         out = Buffer.concat([out, serializeCTransferDestination(notarization.proposer as { type: number; address: string })]);

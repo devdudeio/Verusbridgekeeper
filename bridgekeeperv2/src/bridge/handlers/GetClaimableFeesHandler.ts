@@ -6,7 +6,7 @@
  * `claimableFees` method. Returns the fees as a Verus-float string keyed by address.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 

@@ -12,9 +12,10 @@
  */
 
 import { ethers } from 'ethers';
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { NotarizationCodec } from '../../serialization/NotarizationCodec';
+import type { INotarization } from '../../serialization/types';
 import { removeHexPrefix, addHexPrefix } from '../../utils/hex';
 import { fromBase58Check } from 'verus-typescript-primitives';
 import { NOTARIZATION_MAX_GAS } from '../../config/constants';
@@ -132,7 +133,7 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
             return { error: true, message: 'A notarization is already pending' };
         }
 
-        const notarizationObj = params[0] as Record<string, unknown>;
+        const notarizationObj = params[0] as INotarization;
         const evidenceObj = params[1] as {
             evidence: { chainobjects: Array<{ vdxftype: string; value: { signatures: Record<string, unknown> } }> };
             output: { txid: string; voutnum: number };

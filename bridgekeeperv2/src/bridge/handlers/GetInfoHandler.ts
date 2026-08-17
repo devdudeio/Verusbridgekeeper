@@ -9,7 +9,7 @@
  * Results are cached for 60 s (`GLOBAL_TIME_DELTA`) to avoid unnecessary RPC calls.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IGetInfoResult, IHandlerDependencies } from './types';
 import { VERSION, CHAIN_CONFIG, GLOBAL_TIME_DELTA } from '../../config/constants';
 

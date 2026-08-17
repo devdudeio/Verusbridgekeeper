@@ -10,7 +10,7 @@
  * Gas limit: 5 M (SUBMIT_IMPORT_MAX_GAS).
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { ISubmitImportsResult, IHandlerDependencies } from './types';
 import { fromBase58Check } from 'verus-typescript-primitives';
 import { SUBMIT_IMPORT_MAX_GAS } from '../../config/constants';

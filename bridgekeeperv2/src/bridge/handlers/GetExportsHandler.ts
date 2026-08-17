@@ -7,7 +7,7 @@
  */
 
 import { ethers } from 'ethers';
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import {
     IGetExportsResult,
     IHandlerDependencies,

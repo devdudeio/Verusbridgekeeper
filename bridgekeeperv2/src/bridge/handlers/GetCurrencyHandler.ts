@@ -9,7 +9,7 @@
  */
 
 import { ethers } from 'ethers';
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IGetCurrencyResult, IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 import { fromBase58Check, toBase58Check } from 'verus-typescript-primitives';

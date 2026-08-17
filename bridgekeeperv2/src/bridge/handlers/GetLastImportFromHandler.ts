@@ -8,7 +8,7 @@
  * Results are cached for 60 s.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 import { LIF, getChainConfig } from '../../config/constants';

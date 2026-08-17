@@ -2,7 +2,7 @@
  * Handler registry — creates and registers all RPC handlers.
  */
 
-import { IRpcHandler } from '../../server/types';
+import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { GetInfoHandler } from './GetInfoHandler';
 import { GetCurrencyHandler } from './GetCurrencyHandler';
