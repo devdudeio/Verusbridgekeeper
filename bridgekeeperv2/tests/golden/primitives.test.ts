@@ -16,7 +16,7 @@ import {
     writeVarInt,
     writeCompactSize,
     uint64ToVerusFloat,
-} from '../../src/bridge/handlers/GetExportsHandler';
+} from '../../src/serialization/primitives';
 
 import varintVectors from './fixtures/varint.json';
 import compactSizeVectors from './fixtures/compactsize.json';

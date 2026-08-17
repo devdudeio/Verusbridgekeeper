@@ -25,6 +25,12 @@ import {
 import { removeHexPrefix, reverseHex, padHex } from '../../utils/hex';
 import { requireParams, asString, asHeight } from '../../utils/params';
 import {
+    writeVarInt,
+    writeCompactSize,
+    uint64ToVerusFloat,
+    SATS_PER_COIN,
+} from '../../serialization/primitives';
+import {
     toBase58Check,
     fromBase58Check,
 } from 'verus-typescript-primitives';
@@ -53,9 +59,6 @@ const UINT160_LENGTH = 20;
 const DEST_REGISTERCURRENCY = 6;
 /** Solidity slot of the delegator's readyExports mapping. */
 const READY_EXPORTS_SLOT = 0;
-
-/** Satoshis per coin for amount conversion */
-const SATS_PER_COIN = 100000000n;
 
 export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResult[]> {
     readonly method = 'getexports';
@@ -771,21 +774,6 @@ export function hexAddressToBase58(destType: number, hexAddress: string): string
     return '0x' + hexAddress;
 }
 
-/** Convert a uint64 satoshi amount to Verus float string (e.g., "1.00000000") */
-export function uint64ToVerusFloat(amount: bigint): string {
-    const isNegative = amount < 0n;
-    const absAmount = isNegative ? -amount : amount;
-
-    const whole = absAmount / SATS_PER_COIN;
-    let decimal = (absAmount % SATS_PER_COIN).toString();
-
-    // Pad decimal to 8 digits
-    while (decimal.length < 8) {
-        decimal = '0' + decimal;
-    }
-
-    return (isNegative ? '-' : '') + whole.toString() + '.' + decimal;
-}
 
 /**
  * Serialize an array of {currency, amount} as a CCurrencyValueMap array.
@@ -829,48 +817,7 @@ export function serializeSingleCurrencyValueMap(item: { currency: string; amount
     return Buffer.concat([currencyBuf, amountBuf]);
 }
 
-/** Write a variable-length integer (Bitcoin-style varint) */
-export function writeVarInt(value: number): Buffer {
-    if (!value) return Buffer.from([0x00]);
 
-    const tmp: number[] = [];
-    let n = value;
-    let len = 0;
-
-    while (true) {
-        tmp[len] = (n & 0x7f) | (len ? 0x80 : 0x00);
-        if (n <= 0x7f) break;
-        n = Math.floor(n / 128) - 1;
-        len++;
-    }
-
-    return Buffer.from(tmp.reverse());
-}
-
-/** Write a compact size integer (Bitcoin-style) */
-export function writeCompactSize(value: number): Buffer {
-    if (value < 253) {
-        const buf = Buffer.alloc(1);
-        buf.writeUInt8(value);
-        return buf;
-    }
-    if (value <= 0xffff) {
-        const buf = Buffer.alloc(3);
-        buf.writeUInt8(253);
-        buf.writeUInt16LE(value, 1);
-        return buf;
-    }
-    if (value <= 0xffffffff) {
-        const buf = Buffer.alloc(5);
-        buf.writeUInt8(254);
-        buf.writeUInt32LE(value, 1);
-        return buf;
-    }
-    const buf = Buffer.alloc(9);
-    buf.writeUInt8(255);
-    buf.writeUInt32LE(value, 1);
-    return buf;
-}
 
 // ── Internal Types ──────────────────────────────────────────────────────
 

@@ -28,6 +28,12 @@ import {
     FLAG_CONTRACT_UPGRADE,
     FLAG_FRACTIONAL,
 } from '../config/constants';
+import {
+    writeVarInt,
+    writeCompactSize,
+    uint64ToVerusFloat,
+    verusFloatToSats as convertToInt64,
+} from './primitives';
 
 // ── Helpers ──────────────────────────────────────────────────
 
@@ -45,43 +51,7 @@ function addHex(h: string): string {
     return h.startsWith('0x') ? h : '0x' + h;
 }
 
-/** Write a varint (Bitcoin-style variable-length integer). */
-function writeVarInt(num: number): Buffer {
-    if (!num) return Buffer.from([0]);
-    const tmp: number[] = [];
-    let n = num;
-    let len = 0;
-    while (true) {
-        tmp[len] = (n & 0x7f) | (len ? 0x80 : 0x00);
-        if (n <= 0x7f) break;
-        n = Math.floor(n / 128) - 1;
-        len++;
-    }
-    return Buffer.from(tmp.reverse());
-}
 
-/** Write a compact size (Bitcoin-style). */
-function writeCompactSize(n: number): Buffer {
-    if (n < 253) {
-        const b = Buffer.alloc(1);
-        b.writeUInt8(n);
-        return b;
-    } else if (n <= 0xffff) {
-        const b = Buffer.alloc(3);
-        b.writeUInt8(253);
-        b.writeUInt16LE(n, 1);
-        return b;
-    } else if (n <= 0xffffffff) {
-        const b = Buffer.alloc(5);
-        b.writeUInt8(254);
-        b.writeUInt32LE(n, 1);
-        return b;
-    }
-    const b = Buffer.alloc(9);
-    b.writeUInt8(255);
-    b.writeBigUInt64LE(BigInt(n), 1);
-    return b;
-}
 
 /** Write a fixed-size unsigned integer (little-endian). */
 function writeUInt(value: number | bigint | string, bits: number): Buffer {
@@ -96,22 +66,7 @@ function writeUInt(value: number | bigint | string, bits: number): Buffer {
     }
 }
 
-/** Convert a Verus float string "X.XXXXXXXX" to satoshi bigint. */
-function convertToInt64(vf: string | number): bigint {
-    const s = String(vf);
-    const [whole = '0', frac = ''] = s.split('.');
-    const fracPad = frac.padEnd(8, '0').slice(0, 8);
-    return BigInt(whole) * 100000000n + BigInt(fracPad);
-}
 
-/** Convert satoshi bigint to Verus float "X.XXXXXXXX". */
-function uint64ToVerusFloat(sats: bigint): string {
-    const SATS = 100000000n;
-    const whole = sats / SATS;
-    let frac = (sats < 0n ? -(sats % SATS) : sats % SATS).toString();
-    while (frac.length < 8) frac = '0' + frac;
-    return `${sats < 0n ? '-' : ''}${whole}.${frac}`;
-}
 
 // ── Address types ────────────────────────────────────────────
 
