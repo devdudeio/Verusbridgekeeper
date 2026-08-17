@@ -155,7 +155,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         // ceil(n/2) is not the median index — for a two-transaction block it
         // is the last one — but it is what both keepers compute, so it stays.
         //
-        // Deliberate divergence (G1a-022) for the single-transaction case.
+        // Deliberate divergence (G1a-021) for the single-transaction case.
         // The legacy special-cases it to index 1 (ethInteractor.js:1096),
         // which is out of range for a one-element array, so it fetches
         // `undefined` and throws out of getProofRoot; its own checkProofRoot
@@ -253,7 +253,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
             //     if (!check1) { check3 = height >= FH3 }
             //     else if (!check3) { check2 = height >= FH2 }
             //
-            // (ethInteractor.js:1176-1186). The check2 assignment is in the
+            // (ethInteractor.js:1162-1172). The check2 assignment is in the
             // `else` of `if (!check1)`, so it is evaluated only when check1
             // is true — when height < FH1 <= FH2 — and check2 is therefore
             // always false. The rewrite had rewritten these as three
@@ -274,7 +274,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
 
         // Power check: known-good values or zero.
         //
-        // Deliberate divergence (G1a-021). `power` is an unprefixed hex
+        // Deliberate divergence (G1a-022). `power` is an unprefixed hex
         // string, produced by .toString(16). The legacy compares
         // `BigInt(power) == BigInt(0)`, and BigInt() on an unprefixed string
         // parses *decimal* — so any power containing a-f that is not one of

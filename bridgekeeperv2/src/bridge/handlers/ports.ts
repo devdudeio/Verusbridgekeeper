@@ -4,8 +4,8 @@
  * IHandlerDependencies used to name the five implementation classes directly
  * (`import('../../ethereum/EthereumProvider').EthereumProvider` and so on).
  * None of them had an interface, so a test double could not be written that
- * satisfied the type — a mock of the eight methods handlers actually call is
- * not an EthereumProvider — and every double in tests/bridge/handlers was
+ * satisfied the type — a mock of the six provider methods handlers actually
+ * call is not an EthereumProvider — and every double in tests/bridge/handlers was
  * cast with `as any`. The result was that the one seam where the domain meets
  * its infrastructure was the only place the type system checked nothing: a
  * signature could change on either side and no test would notice, because the
@@ -25,11 +25,15 @@ import type { Ticker } from '../../types/common';
 // A type-only module — no implementation is pulled in by depending on it.
 import type { ITransactionResult } from '../../ethereum/types';
 
-/** A TTL'd key/value store as handlers see it. */
+/**
+ * A TTL'd key/value store as handlers see it.
+ *
+ * No clear(): handlers never wipe a store. BridgeService does, through
+ * CacheManager.clearResponseCaches, which is not part of this seam.
+ */
 export interface ICacheStore {
     get<T>(key: string): T | null;
     set<T>(key: string, value: T, ttlMs?: number): void;
-    clear(): void;
 }
 
 /** The four stores handlers read and write. */

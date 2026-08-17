@@ -11,7 +11,7 @@
  * exactly what handlers may call. Adding a method here that the port does not
  * declare is an error, and so is dropping one a handler uses.
  *
- * Three narrow casts remain, confined to the helpers below: ethers' Contract,
+ * Four narrow casts remain, confined to the helpers below: ethers' Contract,
  * Block, Wallet and TransactionResponse carry far more members than a double
  * can supply, and handlers index into a contract by method name rather than
  * using its declared surface.
@@ -45,7 +45,7 @@ const asWallet = (fields: Record<string, unknown>): ethers.Wallet =>
 
 /** A TTL'd store double. */
 function mockStore() {
-    return { get: vi.fn().mockReturnValue(null), set: vi.fn(), clear: vi.fn() };
+    return { get: vi.fn().mockReturnValue(null), set: vi.fn() };
 }
 
 /**
