@@ -152,6 +152,36 @@ describe('RpcServer error envelope', () => {
     });
 });
 
+describe('RpcServer debug logging', () => {
+    it('does not print key-shaped material from request params', async () => {
+        // Debug mode used to console.log the full params of every request.
+        // For submitacceptednotarization that is the notary signatures.
+        const written: string[] = [];
+        vi.spyOn(console, 'log').mockImplementation((l: unknown) => void written.push(String(l)));
+        vi.spyOn(console, 'error').mockImplementation((l: unknown) => void written.push(String(l)));
+
+        const router = new RpcRouter();
+        router.register({ method: 'ok', handle: async () => ({ value: 1 }) });
+        const server = new RpcServer(router, {
+            port: 0,
+            userpass: `${USER}:${PASS}`,
+            allowIp: '127.0.0.1',
+            debug: true,
+        });
+        await server.listen();
+
+        const secret = 'b'.repeat(64);
+        await call(server.boundPort, {
+            method: 'ok',
+            params: [{ privatekey: secret, signature: secret }],
+        });
+        await server.close();
+        vi.restoreAllMocks();
+
+        expect(written.join('\n')).not.toContain(secret);
+    });
+});
+
 describe('RpcServer queue and timeout', () => {
     let server: RpcServer;
     let port: number;

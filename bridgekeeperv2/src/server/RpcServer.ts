@@ -7,6 +7,7 @@ import * as http from 'http';
 import { timingSafeEqual } from 'crypto';
 import { RpcRouter } from './RpcRouter';
 import { IServerConfig, IRpcRequest, IRpcResponse } from './types';
+import { createLogger, ILogger } from '../utils/logger';
 
 /**
  * Normalise an address for comparison: strip the IPv4-mapped IPv6 prefix and
@@ -54,6 +55,8 @@ export class RpcServer {
     private server: http.Server;
     private router: RpcRouter;
     private config: IServerConfig;
+    private log: ILogger;
+    private requestCounter = 0;
     private logs: string[] = [];
     private queue: Array<{
         request: http.IncomingMessage;
@@ -62,9 +65,10 @@ export class RpcServer {
     }> = [];
     private processing = false;
 
-    constructor(router: RpcRouter, config: IServerConfig) {
+    constructor(router: RpcRouter, config: IServerConfig, logger?: ILogger) {
         this.router = router;
         this.config = config;
+        this.log = logger ?? createLogger(config.debug ? 'debug' : 'info', { component: 'rpc' });
         this.server = http.createServer(this.handleRequest.bind(this));
     }
 
@@ -191,7 +195,7 @@ export class RpcServer {
         const maxQueued = this.config.maxQueueLength ?? DEFAULT_MAX_QUEUE_LENGTH;
         if (this.queue.length >= maxQueued) {
             this.addLog(`Error: queue full (${maxQueued}), rejecting request`);
-            console.error(`RPC queue full (${maxQueued} waiting); rejecting request`);
+            this.log.warn('queue full, shedding request', { maxQueued });
             this.send(response, 503, {
                 result: { error: true, message: 'Bridgekeeper busy, try again' },
             });
@@ -221,7 +225,7 @@ export class RpcServer {
                 // request and would drop all of them.
                 if (task.response.writableEnded || task.response.destroyed) {
                     this.addLog('Dropped a queued request whose client had gone');
-                    console.error('Dropped a queued RPC request; client had disconnected');
+                    this.log.warn('dropped a queued request; client had disconnected');
                     continue;
                 }
 
@@ -245,21 +249,28 @@ export class RpcServer {
         // alive for every request.
         let responseSent = false;
         const timeoutMs = this.config.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+        // Replaced with a correlated child logger once the method is known.
+        let log: ILogger = this.log;
 
         try {
             const rpcRequest: IRpcRequest = JSON.parse(body);
             const method = rpcRequest.method;
+            log = this.log.child({ reqId: `r${++this.requestCounter}`, method });
 
-            // Always log the command name to console (skip noisy getinfo/getcurrency)
+            // getinfo and getcurrency are polled constantly; keep them at
+            // debug so the log still shows what the bridge actually did.
             if (method !== 'getinfo' && method !== 'getcurrency') {
-                const ts = new Date().toLocaleString();
-                console.log(`[${ts}] RPC Command: ${method}`);
+                log.info('rpc request');
                 this.addLog(`Command: ${method}`);
+            } else {
+                log.debug('rpc request');
             }
 
-            // In debug mode, log the full request params
+            // Debug mode used to console.log the full params, which for
+            // submitacceptednotarization means every notary signature. The
+            // logger redacts before writing.
             if (this.config.debug) {
-                console.log(`[DEBUG] >>> ${method} request params:`, JSON.stringify(rpcRequest.params, null, 2));
+                log.debug('rpc request params', { params: rpcRequest.params });
             }
 
             // Race the handler against the request timeout. The loser's timer
@@ -287,7 +298,7 @@ export class RpcServer {
 
                 // In debug mode, log the full response data
                 if (this.config.debug) {
-                    console.log(`[DEBUG] <<< ${method} response:`, JSON.stringify(rpcResponse, null, 2));
+                    log.debug('rpc response', { response: rpcResponse });
                 }
 
                 // A handler that threw: the router reports it out of band.
@@ -296,7 +307,7 @@ export class RpcServer {
                 // router's shape.
                 if (rpcResponse.error) {
                     const message = rpcResponse.error.message;
-                    console.error(`RPC ${method} failed: ${message}`);
+                    log.error('rpc handler threw', { status: 500, message });
                     this.addLog(`Error: ${method}: ${message}`);
                     this.send(response, 500, { result: { error: true, message } });
                     return;
@@ -310,7 +321,7 @@ export class RpcServer {
                 const inner = rpcResponse.result as { error?: unknown; message?: unknown } | undefined;
                 if (inner && typeof inner === 'object' && inner.error) {
                     const message = typeof inner.message === 'string' ? inner.message : 'unknown';
-                    console.error(`RPC ${method} failed: ${message}`);
+                    log.error('rpc handler returned an error', { status: 402, message });
                     this.addLog(`Error: ${method}: ${message}`);
                     this.send(response, 402, rpcResponse);
                     return;
@@ -322,7 +333,7 @@ export class RpcServer {
             if (!responseSent) {
                 responseSent = true;
                 const message = err instanceof Error ? err.message : 'Unknown error';
-                console.error(`RPC request failed: ${message}`);
+                log.error('rpc request failed', { status: 500, message });
                 this.addLog(`Error: ${message}`);
                 this.send(response, 500, { result: { error: true, message } });
             }
@@ -342,10 +353,9 @@ export class RpcServer {
         try {
             payload = JSON.stringify(body);
         } catch (err) {
-            console.error(
-                'Failed to serialise RPC response:',
-                err instanceof Error ? err.message : err,
-            );
+            this.log.error('failed to serialise rpc response', {
+                message: err instanceof Error ? err.message : String(err),
+            });
             code = 500;
             payload = JSON.stringify({
                 result: { error: true, message: 'Response could not be serialised' },
@@ -356,10 +366,9 @@ export class RpcServer {
             response.writeHead(code, { 'Content-Type': 'application/json' });
             response.write(payload);
         } catch (err) {
-            console.error(
-                'Failed to write RPC response:',
-                err instanceof Error ? err.message : err,
-            );
+            this.log.error('failed to write rpc response', {
+                message: err instanceof Error ? err.message : String(err),
+            });
         } finally {
             // Always close the exchange, whatever happened above.
             try {
