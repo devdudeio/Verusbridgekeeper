@@ -108,15 +108,75 @@ export function uint64ToVerusFloat(amount: bigint): string {
 }
 
 /**
- * Convert a Verus float string "X.XXXXXXXX" to satoshis.
+ * Convert a Verus amount to satoshis. The legacy's `convertToInt64`.
  *
- * All three previous copies were byte-identical, so there is nothing to
- * resolve here. Fractional digits beyond eight are truncated, not rounded,
- * matching the legacy.
+ * The legacy is one line (utils.js:247):
+ *
+ *     BigNumber(inputNumber).multipliedBy(100000000).toFixed(0)
+ *
+ * and its two properties are load-bearing. It carries the sign through the
+ * multiplication, and `toFixed(0)` rounds ROUND_HALF_UP — away from zero when
+ * equidistant — rather than truncating.
+ *
+ * All three copies inherited by the rewrite did neither. They split on '.',
+ * padded the fraction to eight digits and added the two halves:
+ *
+ *     BigInt(whole) * 1e8 + BigInt(fracPad)
+ *
+ * For a negative amount that adds the fraction to a negative whole instead of
+ * subtracting it, and when the whole part is "-0" the sign is lost entirely
+ * because BigInt('-0') is 0n. Executed against the legacy's own bignumber.js:
+ *
+ *     input             legacy          previous
+ *     -1.5              -150000000      -50000000
+ *     -0.5              -50000000        50000000   (sign inverted)
+ *     -0.00000001       -1               1          (sign inverted)
+ *     -123.45678912     -12345678912    -12254321088
+ *     0.000000005        1               0          (rounding)
+ *     0.999999995        100000000       99999999   (rounding)
+ *     1e-9               0               throws
+ *
+ * These bytes are consensus: this feeds the 64-bit fields of a notarization —
+ * weights, reserves, primarycurrencyout, preconvertedout, fees, supply,
+ * gasprice — via NotarizationCodec. Both implementations write them with the
+ * *signed* writeBigInt64LE and read them back with readBigInt64LE, so a
+ * negative amount is a shape the format expects, not an impossible one.
+ *
+ * Exponent notation is accepted because BigNumber accepts it. Input that is
+ * not a decimal number throws here; the legacy produces the string "NaN" and
+ * throws one frame later in BigInt(), so this is the same outcome reported
+ * earlier.
+ *
+ * Pinned by tests/golden/fixtures/verus-float-to-sats.json, produced by
+ * executing the legacy.
  */
 export function verusFloatToSats(vf: string | number): bigint {
-    const s = String(vf);
-    const [whole = '0', frac = ''] = s.split('.');
-    const fracPad = frac.padEnd(8, '0').slice(0, 8);
-    return BigInt(whole) * SATS_PER_COIN + BigInt(fracPad);
+    const s = String(vf).trim();
+    const parsed = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(s);
+    const intPart = parsed?.[2] ?? '';
+    const fracPart = parsed?.[3] ?? '';
+    if (!parsed || (intPart === '' && fracPart === '')) {
+        throw new Error(`Not a decimal amount: ${s}`);
+    }
+
+    const digits = BigInt(intPart + fracPart);
+    const exponent = parsed[4] ? parseInt(parsed[4], 10) : 0;
+    // Where the decimal point sits, counted from the right of `digits`, after
+    // applying any exponent. Multiplying by 1e8 moves it eight places.
+    const shift = 8 - (fracPart.length - exponent);
+
+    let sats: bigint;
+    if (shift >= 0) {
+        sats = digits * 10n ** BigInt(shift);
+    } else {
+        // More precision than a satoshi can hold. Round half-up on the
+        // magnitude, which is what rounding away from zero means once the
+        // sign is applied separately.
+        const divisor = 10n ** BigInt(-shift);
+        const quotient = digits / divisor;
+        const remainder = digits % divisor;
+        sats = remainder * 2n >= divisor ? quotient + 1n : quotient;
+    }
+
+    return parsed[1] === '-' ? -sats : sats;
 }
