@@ -13,6 +13,7 @@
 import { Command } from 'commander';
 import { BridgeKeeper } from './index';
 import { IBridgeConfig, Ticker } from './types/common';
+import { setLogLevel } from './utils/logger';
 
 // Last-resort diagnostics. Without these a rejected promise or an uncaught
 // throw anywhere in the reconnect, heartbeat or request-queue machinery ends
@@ -57,6 +58,11 @@ program
     .action(async (cmdOpts) => {
         const opts = cmdOpts;
         const ticker: Ticker = opts.testnet ? 'VRSCTEST' : 'VRSC';
+
+        // Make the documented flags mean something: the level has to be set
+        // here, after parsing, because module-level loggers are constructed
+        // when their module is imported.
+        if (opts.debug || opts.consoleLog) setLogLevel('debug');
 
         const config: IBridgeConfig = {
             ticker,

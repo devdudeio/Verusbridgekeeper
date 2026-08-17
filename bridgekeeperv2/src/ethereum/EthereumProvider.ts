@@ -6,12 +6,10 @@
 
 import { ethers } from 'ethers';
 import { IProviderOptions } from './types';
+import { createLogger } from '../utils/logger';
 
-/**
- * The underlying ws.WebSocket supports ping/pong, but ethers' WebSocketLike
- * interface doesn't expose it. We use this to type-narrow the raw WebSocket
- * for heartbeat without importing ws as a direct dependency.
- */
+const log = createLogger(undefined, { component: 'ethereum' });
+
 /**
  * Floor for the reconnect interval. A configured 0 would turn the retry loop
  * into a busy loop against a dead endpoint.
@@ -21,6 +19,11 @@ const MIN_RECONNECT_INTERVAL_MS = 100;
 /** Upper bound on a liveness probe, so asking "are we healthy" cannot hang. */
 const HEALTH_CHECK_TIMEOUT_MS = 5_000;
 
+/**
+ * The underlying ws.WebSocket supports ping/pong, but ethers' WebSocketLike
+ * interface doesn't expose it. We use this to type-narrow the raw WebSocket
+ * for heartbeat without importing ws as a direct dependency.
+ */
 interface RawWebSocket extends ethers.WebSocketLike {
     ping(data?: unknown, mask?: boolean, cb?: (err: Error) => void): void;
     on(event: string, listener: (...args: unknown[]) => void): this;
@@ -308,7 +311,7 @@ export class EthereumProvider {
 
             if (!this.pongReceived) {
                 // Missed pong — connection is stale
-                console.error('WebSocket heartbeat timeout — no pong received. Forcing reconnect.');
+                log.warn('heartbeat timeout, no pong received; forcing reconnect');
                 this.handleStaleConnection();
                 return;
             }
@@ -358,10 +361,9 @@ export class EthereumProvider {
             // survives long enough to get there.
             (ws as RawWebSocket).on('error', (...args: unknown[]) => {
                 const err = args[0];
-                console.error(
-                    'WebSocket error:',
-                    err instanceof Error ? err.message : String(err),
-                );
+                log.error('websocket error', {
+                    message: err instanceof Error ? err.message : String(err),
+                });
             });
 
             (ws as RawWebSocket).on('close', () => {
@@ -394,13 +396,13 @@ export class EthereumProvider {
             // up converts a recoverable outage into a manual-restart incident.
             while (!this.stopped) {
                 this.reconnectAttempts++;
-                console.log(`Reconnection attempt ${this.reconnectAttempts}...`);
+                log.info('reconnecting', { attempt: this.reconnectAttempts });
 
                 try {
                     // openConnection(), not connect(): connect() resets the
                     // attempt counter that drives the backoff.
                     await this.openConnection(this.lastPrivateKey);
-                    console.log('Successfully reconnected to WebSocket provider.');
+                    log.info('reconnected');
                     this.reconnectAttempts = 0;
 
                     // Notify listeners (e.g. EventListener) to re-subscribe.
@@ -410,20 +412,23 @@ export class EthereumProvider {
                         try {
                             await cb();
                         } catch (err) {
-                            console.error('Reconnect callback error:', err);
+                            log.error('reconnect callback failed', { message: err instanceof Error ? err.message : String(err) });
                         }
                     }
 
                     return;
                 } catch (err) {
-                    console.error(
-                        `Reconnection failed: ${err instanceof Error ? err.message : err}`,
-                    );
+                    log.warn('reconnection failed', {
+                        attempt: this.reconnectAttempts,
+                        message: err instanceof Error ? err.message : String(err),
+                    });
                     if (this.reconnectAttempts === escalateAfter) {
-                        console.error(
-                            `Still disconnected after ${escalateAfter} attempts. ` +
-                                `Continuing to retry every ${this.options.maxReconnectIntervalMs} ms. ` +
-                                `The bridge is not processing while this persists.`,
+                        log.error(
+                            'still disconnected; the bridge is not processing while this persists',
+                            {
+                                attempts: escalateAfter,
+                                retryIntervalMs: this.options.maxReconnectIntervalMs,
+                            },
                         );
                     }
                     await new Promise((resolve) => setTimeout(resolve, this.backoffMs()));

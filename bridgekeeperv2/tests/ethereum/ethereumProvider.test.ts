@@ -138,7 +138,10 @@ describe('EthereumProvider connection lifecycle', () => {
         healthy.socket.emit('close');
         await vi.advanceTimersByTimeAsync(2_000);
 
-        expect(errors.some((e) => e.includes('Still disconnected after 3 attempts'))).toBe(true);
+        // Structured record: message plus the attempt count as a field.
+        expect(
+            errors.some((e) => e.includes('still disconnected') && e.includes('"attempts":3')),
+        ).toBe(true);
         // Well past the escalation threshold, still trying.
         expect(dead.provider.getBlockNumber.mock.calls.length).toBeGreaterThan(3);
     });

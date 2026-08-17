@@ -69,12 +69,17 @@ export interface ILogger {
 
 class Logger implements ILogger {
     constructor(
-        private readonly minLevel: LogLevel,
+        private readonly minLevel: LogLevel | undefined,
         private readonly base: Record<string, unknown> = {},
     ) {}
 
     private write(level: LogLevel, message: string, fields?: Record<string, unknown>): void {
-        if (LEVEL_ORDER[level] < LEVEL_ORDER[this.minLevel]) return;
+        // Resolved per record, not at construction. Module-level loggers are
+        // built when their module is imported, which happens before the CLI
+        // has parsed --debug, so a level fixed at construction could never
+        // reflect it.
+        const threshold = this.minLevel ?? currentLevel;
+        if (LEVEL_ORDER[level] < LEVEL_ORDER[threshold]) return;
 
         const record = {
             ts: new Date().toISOString(),
@@ -111,7 +116,23 @@ function parseLevel(value: string | undefined): LogLevel {
     return value && value in LEVEL_ORDER ? (value as LogLevel) : 'info';
 }
 
-/** Create a logger. Level comes from LOG_LEVEL unless given explicitly. */
+/** Level used by loggers created without an explicit one. */
+let currentLevel: LogLevel = parseLevel(process.env.LOG_LEVEL);
+
+/**
+ * Set the level for every logger that did not pin its own.
+ *
+ * Called by the CLI once flags are parsed, which is necessarily after the
+ * module-level loggers have been constructed.
+ */
+export function setLogLevel(level: LogLevel): void {
+    currentLevel = level;
+}
+
+/**
+ * Create a logger. Without an explicit level it follows the process-wide
+ * level, which starts from LOG_LEVEL and can be changed by setLogLevel.
+ */
 export function createLogger(level?: LogLevel, base?: Record<string, unknown>): ILogger {
-    return new Logger(level ?? parseLevel(process.env.LOG_LEVEL), base);
+    return new Logger(level, base);
 }

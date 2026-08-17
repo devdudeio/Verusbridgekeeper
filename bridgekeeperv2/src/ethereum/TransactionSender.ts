@@ -7,6 +7,9 @@
 import { ethers } from 'ethers';
 import { EthereumProvider } from './EthereumProvider';
 import { ITransactionResult } from './types';
+import { createLogger } from '../utils/logger';
+
+const log = createLogger(undefined, { component: 'tx' });
 
 export class TransactionSender {
     private provider: EthereumProvider;
@@ -95,9 +98,12 @@ export class TransactionSender {
                     nonce: allocated,
                 })) as ethers.TransactionResponse;
 
-                console.log(
-                    `tx sent: ${method} hash=${sent.hash} nonce=${allocated} gasLimit=${gasLimit}`,
-                );
+                log.info('transaction sent', {
+                    method,
+                    hash: sent.hash,
+                    nonce: allocated,
+                    gasLimit,
+                });
                 return { tx: sent, nonce: allocated };
             } catch (err) {
                 // The nonce may or may not have been consumed; resynchronise
@@ -122,9 +128,12 @@ export class TransactionSender {
 
             try {
                 const sent = await wallet.sendTransaction({ to, value: valueWei, nonce: allocated });
-                console.log(
-                    `tx sent: sendEth hash=${sent.hash} nonce=${allocated} value=${valueWei}`,
-                );
+                log.info('transaction sent', {
+                    method: 'sendEth',
+                    hash: sent.hash,
+                    nonce: allocated,
+                    value: valueWei,
+                });
                 return { tx: sent, nonce: allocated };
             } catch (err) {
                 this.nextNonce = null;
@@ -166,10 +175,12 @@ export class TransactionSender {
             );
         }
 
-        console.log(
-            `tx confirmed: ${label} hash=${receipt.hash} block=${receipt.blockNumber} ` +
-                `gasUsed=${receipt.gasUsed}`,
-        );
+        log.info('transaction confirmed', {
+            method: label,
+            hash: receipt.hash,
+            block: receipt.blockNumber,
+            gasUsed: receipt.gasUsed,
+        });
 
         return {
             hash: receipt.hash,

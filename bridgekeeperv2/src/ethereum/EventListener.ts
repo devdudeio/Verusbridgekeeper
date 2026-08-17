@@ -9,6 +9,9 @@ import { ethers } from 'ethers';
 import { EthereumProvider } from './EthereumProvider';
 import { ContractManager } from './ContractManager';
 import { INotarizationEvent } from './types';
+import { createLogger } from '../utils/logger';
+
+const logger = createLogger(undefined, { component: 'events' });
 
 export type BlockHandler = (blockNumber: number) => void | Promise<void>;
 export type NotarizationHandler = (event: INotarizationEvent) => void | Promise<void>;
@@ -40,7 +43,7 @@ export class EventListener {
         // so there is nothing to unsubscribe here — only to re-attach.
         this.provider.onReconnect(async () => {
             if (!this.listening) return;
-            console.log('EventListener: re-subscribing after reconnect...');
+            logger.info('re-subscribing after reconnect');
             this.listening = false;
             await this.start();
         });
@@ -132,7 +135,7 @@ export class EventListener {
             try {
                 await handler(blockNumber);
             } catch (err) {
-                console.error('Block handler error:', err);
+                logger.error('block handler failed', { message: err instanceof Error ? err.message : String(err) });
             }
         }
     }
@@ -156,7 +159,7 @@ export class EventListener {
             try {
                 await handler(event);
             } catch (err) {
-                console.error('Notarization handler error:', err);
+                logger.error('notarization handler failed', { message: err instanceof Error ? err.message : String(err) });
             }
         }
     }

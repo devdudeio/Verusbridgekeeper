@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createLogger, redact } from '../../src/utils/logger';
+import { createLogger, redact, setLogLevel } from '../../src/utils/logger';
 
 /** A 64-hex-character string, i.e. shaped exactly like a private key. */
 const KEY_SHAPED = 'a'.repeat(64);
@@ -112,5 +112,38 @@ describe('logger', () => {
     it('stamps child fields on every record', () => {
         const [line] = captureLine((log) => log.child({ reqId: 'r-1' }).info('handled'));
         expect(JSON.parse(line).reqId).toBe('r-1');
+    });
+});
+
+describe('runtime level', () => {
+    it('follows setLogLevel for loggers that did not pin a level', () => {
+        // Module-level loggers are constructed when their module is imported,
+        // which is before the CLI has parsed --debug. A level fixed at
+        // construction could never reflect the flag.
+        const out: string[] = [];
+        vi.spyOn(console, 'log').mockImplementation((l: unknown) => void out.push(String(l)));
+
+        const log = createLogger(); // no explicit level
+        setLogLevel('warn');
+        log.info('suppressed');
+        expect(out).toHaveLength(0);
+
+        setLogLevel('debug');
+        log.info('emitted');
+        expect(out).toHaveLength(1);
+
+        setLogLevel('info'); // restore the default for other tests
+    });
+
+    it('does not override a logger that pinned its own level', () => {
+        const out: string[] = [];
+        vi.spyOn(console, 'log').mockImplementation((l: unknown) => void out.push(String(l)));
+
+        const pinned = createLogger('error');
+        setLogLevel('debug');
+        pinned.info('still suppressed');
+        expect(out).toHaveLength(0);
+
+        setLogLevel('info');
     });
 });

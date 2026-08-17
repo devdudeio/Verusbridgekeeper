@@ -22,6 +22,9 @@ import { EventListener } from './ethereum/EventListener';
 import { BridgeService } from './bridge/BridgeService';
 import { CacheManager } from './cache/CacheManager';
 import { GLOBAL_TIME_DELTA } from './config/constants';
+import { createLogger } from './utils/logger';
+
+const log = createLogger(undefined, { component: 'keeper' });
 
 export class BridgeKeeper {
     private rpcServer: RpcServer | null = null;
@@ -41,13 +44,12 @@ export class BridgeKeeper {
     private async shutdownFromRpc(): Promise<void> {
         const result = await this.stop();
         if (result instanceof Error) {
-            console.error('Shutdown requested over RPC failed:', result.message);
+            log.error('shutdown requested over rpc failed', { message: result.message });
             this.onShutdownComplete(1);
             return;
         }
         this.onShutdownComplete(0);
     }
-    private log: (...args: unknown[]) => void = () => {};
 
     /**
      * Start the bridge keeper.
@@ -66,8 +68,6 @@ export class BridgeKeeper {
             const configManager = new ConfigManager(config.ticker ?? 'VRSC');
             const confData = await configManager.load();
             this.configManager = configManager;
-
-            this.log = config.consoleLog ? console.log : () => {};
 
             // Validate essential config
             if (!confData.ethnode || confData.ethnode === 'wss://your-eth-node-url') {
@@ -148,10 +148,10 @@ export class BridgeKeeper {
             await rpcServer.listen();
             this.rpcServer = rpcServer;
 
-            console.log(`Bridgekeeper started listening on port: ${configManager.rpcPort}`);
+            log.info('bridgekeeper started', { port: configManager.rpcPort, ticker: config.ticker ?? 'VRSC' });
             return true;
         } catch (error) {
-            console.error('Failed to start Bridgekeeper:', error);
+            log.error('failed to start', { message: error instanceof Error ? error.message : String(error) });
             return error instanceof Error ? error : new Error(String(error));
         }
     }
@@ -178,10 +178,10 @@ export class BridgeKeeper {
                 this.cache = null;
             }
 
-            console.log('Bridgekeeper stopped.');
+            log.info('bridgekeeper stopped');
             return true;
         } catch (error) {
-            console.error('Error stopping Bridgekeeper:', error);
+            log.error('error while stopping', { message: error instanceof Error ? error.message : String(error) });
             return error instanceof Error ? error : new Error(String(error));
         }
     }

@@ -10,6 +10,9 @@ import { Ticker } from '../types/common';
 import { IConfFile } from './types';
 import { getConfFilePath, getVerusConfPath } from './paths';
 import * as ini from 'ini';
+import { createLogger } from '../utils/logger';
+
+const log = createLogger(undefined, { component: 'config' });
 
 export class ConfigManager {
     private _ticker: Ticker;
@@ -84,15 +87,14 @@ export class ConfigManager {
         }
 
         if (data.length > 0) {
-            console.log(`Config file found at: ${confPath}`);
+            log.info('config loaded', { path: confPath });
             const parsed = await this.parseConfFile(data);
             this._config = parsed;
         } else {
             // Write defaults and instruct user to configure
             const defaults = this.getDefaults();
             this.writeConfFile(confPath, defaults);
-            console.log(`Default config created at: ${path.normalize(confPath)}`);
-            console.log('Please update the config file with your settings and restart.');
+            log.warn('default config created; edit it and restart', { path: path.normalize(confPath) });
             this._config = defaults;
         }
 

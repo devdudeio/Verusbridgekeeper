@@ -11,6 +11,9 @@ import { CacheManager } from '../cache/CacheManager';
 import { ConfigManager } from '../config/ConfigManager';
 import { RpcRouter } from '../server/RpcRouter';
 import { createHandlers, IHandlerDependencies } from './handlers';
+import { createLogger } from '../utils/logger';
+
+const log = createLogger(undefined, { component: 'bridge' });
 
 export interface IBridgeServiceOptions {
     config: ConfigManager;
@@ -53,7 +56,7 @@ export class BridgeService {
         // Set up event listeners
         this.eventListener.onBlock((blockNumber) => {
             // Update block cache
-            console.log(`New block: ${blockNumber}`);
+            log.debug('new block', { blockNumber });
         });
 
         this.eventListener.onNotarization((event) => {
@@ -63,9 +66,10 @@ export class BridgeService {
             this.cache.clearResponseCaches();
             // The event carries no Verus height (see EventListener), so report
             // what it does carry rather than printing a constant 0.
-            console.log(
-                `New notarization at ETH height ${event.ethHeight} (tx ${event.txid})`,
-            );
+            log.info('new notarization observed', {
+                ethHeight: event.ethHeight,
+                txid: event.txid,
+            });
         });
 
         await this.eventListener.start();
@@ -79,9 +83,9 @@ export class BridgeService {
         };
 
         if (policy.submissionsDisabled) {
-            console.log('nowitnesssubmissions is set: this keeper will not submit transactions.');
+            log.warn('nowitnesssubmissions is set: this keeper will not submit transactions');
         } else if (policy.importsDisabled) {
-            console.log('--no-imports is set: this keeper will not submit imports.');
+            log.warn('--no-imports is set: this keeper will not submit imports');
         }
 
         const deps: IHandlerDependencies = {
