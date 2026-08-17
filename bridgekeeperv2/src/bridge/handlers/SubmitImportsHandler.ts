@@ -152,7 +152,9 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
                 if (processed) {
                     // Already processed — return last known hash
                     const lastHash = this.deps.cache.submissions.get<string>('lastSubmitImportHash');
-                    return { txid: lastHash ?? undefined };
+                    // Omit txid rather than sending it as null when the
+                    // guard has no hash recorded.
+                    return lastHash ? { txid: lastHash } : {};
                 }
             }
 
