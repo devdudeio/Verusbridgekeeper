@@ -335,14 +335,27 @@ class BufReader {
         return Buffer.from(s);
     }
 
+    /**
+     * Read a Bitcoin-style varint.
+     *
+     * Accumulated in BigInt. The previous `n = (n * 128) | (ch & 0x7f)`
+     * looked like arithmetic but `|` coerces both operands to int32, so every
+     * value above 2^31 came back mangled: a currency supply of 1,000,000
+     * coins (1e14 sats) decoded as 2.76447232. The legacy does this in BigInt
+     * (utils.js:293) and is correct.
+     */
     readVarInt(): number {
-        let n = 0;
+        let n = 0n;
         while (true) {
             const ch = this.readUInt8();
-            n = (n * 128) | (ch & 0x7f);
+            n = n * 128n + BigInt(ch & 0x7f);
             if (ch & 0x80) n++;
-            else return n;
+            else break;
         }
+        if (n > BigInt(Number.MAX_SAFE_INTEGER)) {
+            throw new Error(`varint ${n} exceeds the safe integer range`);
+        }
+        return Number(n);
     }
 
     readCompactSize(): number {

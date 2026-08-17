@@ -362,33 +362,23 @@ describe('NotarizationCodec', () => {
     });
 
     describe('deserialize', () => {
-        it('KNOWN DEFECT: readVarInt truncates values above 2^31', () => {
-            // A byte-level round trip is the only test that makes the encoder
-            // and decoder police each other, and the first time it was run it
-            // failed — on this file's own golden vector.
-            //
-            // check2 carries `supply: 1000000.0`, i.e. 1e14 satoshis. Encoding
-            // is correct: serialize(check2) still reproduces check3 exactly.
-            // Decoding is not. BufReader.readVarInt accumulates with
-            //     n = (n * 128) | (ch & 0x7f)
-            // and `|` coerces its operands to int32, so everything above 2^31
-            // is silently mangled. A supply of one million coins is not an
-            // edge case.
-            //
-            // The legacy decoder does the same arithmetic in BigInt and is
-            // correct (utils.js:293).
-            //
-            // deserialize() has no production caller today, which is the only
-            // reason this is not an outage. When readVarInt is fixed, this
-            // test becomes:
-            //     expect(serialize(deserialize(hex))).toBe(hex)
+        it('roundtrips bytes — serialize(deserialize(x)) === x', () => {
+            // The only test that makes the encoder and decoder police each
+            // other. It failed when first written, on this file's own golden
+            // vector: check2 carries supply 1000000.0 (1e14 sats), the
+            // encoder handled it correctly, and readVarInt decoded it as
+            // 2.76447232 because it accumulated with `|`, which coerces to
+            // int32. Fixed by accumulating in BigInt.
+            const hex = NotarizationCodec.serialize(check2);
+            expect(NotarizationCodec.serialize(NotarizationCodec.deserialize(hex))).toBe(hex);
+        });
+
+        it('decodes a large currency supply exactly', () => {
             const hex = NotarizationCodec.serialize(check2);
             const parsed = NotarizationCodec.deserialize(hex);
             const states = parsed.currencystates as Array<Record<string, unknown>>;
             const bridge = Object.values(states[1])[0] as Record<string, unknown>;
-
-            expect(bridge.supply).toBe('2.76447232'); // should be 1000000.00000000
-            expect(NotarizationCodec.serialize(parsed)).not.toBe(hex);
+            expect(bridge.supply).toBe('1000000.00000000');
         });
 
         it('should roundtrip — deserialize(serialize(check2)) preserves key fields', () => {
