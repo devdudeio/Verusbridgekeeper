@@ -131,6 +131,16 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
             throw new Error('submitimports requires [importObject]');
         }
 
+        // Operator brakes, checked before anything is signed. The legacy
+        // blocks this path on `noaccount || noimports || spendDisabled`
+        // (ethInteractor.js:1508).
+        if (this.deps.policy.submissionsDisabled) {
+            return { error: true, message: 'Submissions disabled (nowitnesssubmissions)' };
+        }
+        if (this.deps.policy.importsDisabled) {
+            return { error: true, message: 'Import submission disabled (--no-imports)' };
+        }
+
         // Check wallet
         try {
             this.deps.provider.getWallet();

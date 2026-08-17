@@ -116,8 +116,25 @@ export interface ISubmitImportsResult {
     message?: string;
 }
 
+/**
+ * Operator switches that inhibit spending.
+ *
+ * These are brakes, not preferences: they exist so an operator can stop a
+ * keeper submitting transactions without stopping it serving reads. The
+ * legacy enforces them at ethInteractor.js:1508 (imports) and :1587
+ * (notarizations).
+ */
+export interface ISpendPolicy {
+    /** `--no-imports`: block submitimports only. */
+    importsDisabled: boolean;
+    /** `nowitnesssubmissions=true`: block every transaction submission. */
+    submissionsDisabled: boolean;
+}
+
 /** Base handler dependencies (injected into all handlers) */
 export interface IHandlerDependencies {
+    /** Operator spend inhibitors; handlers must consult these before sending. */
+    policy: ISpendPolicy;
     provider: import('../../ethereum/EthereumProvider').EthereumProvider;
     contracts: import('../../ethereum/ContractManager').ContractManager;
     txSender: import('../../ethereum/TransactionSender').TransactionSender;

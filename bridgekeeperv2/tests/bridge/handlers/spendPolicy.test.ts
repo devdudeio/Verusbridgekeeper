@@ -1,0 +1,80 @@
+/**
+ * Operator spend inhibitors.
+ *
+ * These are the brakes an operator uses to stop a keeper submitting
+ * transactions without stopping it serving reads. v1 enforced them; v2
+ * parsed them and spent anyway.
+ *
+ * The asymmetry is deliberate and matches the legacy:
+ *   nowitnesssubmissions  blocks imports AND notarizations (ethInteractor.js:1508, :1587)
+ *   --no-imports          blocks imports only              (ethInteractor.js:1508)
+ */
+
+import { describe, it, expect, vi } from 'vitest';
+import { SubmitImportsHandler } from '../../../src/bridge/handlers/SubmitImportsHandler';
+import { SubmitNotarizationHandler } from '../../../src/bridge/handlers/SubmitNotarizationHandler';
+import { createMockDeps } from './helpers';
+
+const IMPORT_PARAMS = [{ txid: '0x' + '11'.repeat(32), exports: [] }];
+const NOTARIZATION_PARAMS = [
+    {},
+    { evidence: { chainobjects: [] }, output: { txid: '0x' + '22'.repeat(32), voutnum: 0 } },
+];
+
+describe('spend policy', () => {
+    it('blocks imports when --no-imports is set', async () => {
+        const deps = createMockDeps({
+            policy: { importsDisabled: true, submissionsDisabled: false },
+        });
+        const result = await new SubmitImportsHandler(deps).handle(IMPORT_PARAMS);
+
+        expect(result).toMatchObject({ error: true });
+        expect(result.message).toMatch(/--no-imports/);
+        // Nothing was signed or sent.
+        expect(deps.txSender.sendContractTransaction).not.toHaveBeenCalled();
+    });
+
+    it('blocks imports when nowitnesssubmissions is set', async () => {
+        const deps = createMockDeps({
+            policy: { importsDisabled: false, submissionsDisabled: true },
+        });
+        const result = await new SubmitImportsHandler(deps).handle(IMPORT_PARAMS);
+
+        expect(result).toMatchObject({ error: true });
+        expect(result.message).toMatch(/nowitnesssubmissions/);
+        expect(deps.txSender.sendContractTransaction).not.toHaveBeenCalled();
+    });
+
+    it('blocks notarizations when nowitnesssubmissions is set', async () => {
+        const deps = createMockDeps({
+            policy: { importsDisabled: false, submissionsDisabled: true },
+        });
+        const result = (await new SubmitNotarizationHandler(deps).handle(
+            NOTARIZATION_PARAMS,
+        )) as Record<string, unknown>;
+
+        expect(result.error).toBe(true);
+        expect(String(result.message)).toMatch(/nowitnesssubmissions/);
+        expect(deps.txSender.sendContractTransaction).not.toHaveBeenCalled();
+    });
+
+    it('does NOT block notarizations for --no-imports alone', async () => {
+        // Matching the legacy: --no-imports gates the import path only.
+        const deps = createMockDeps({
+            policy: { importsDisabled: true, submissionsDisabled: false },
+        });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        // The brake is not applied, so the handler gets as far as serializing
+        // the (deliberately malformed) notarization and fails there instead.
+        await expect(
+            new SubmitNotarizationHandler(deps).handle(NOTARIZATION_PARAMS),
+        ).rejects.toThrow(/type/);
+    });
+
+    it('permits spending when neither switch is set', async () => {
+        const deps = createMockDeps();
+        const result = await new SubmitImportsHandler(deps).handle(IMPORT_PARAMS);
+        expect(String((result as { message?: string }).message ?? '')).not.toMatch(/disabled/);
+    });
+});

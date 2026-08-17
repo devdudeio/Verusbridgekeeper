@@ -19,6 +19,8 @@ export interface IBridgeServiceOptions {
     cache: CacheManager;
     txSender: TransactionSender;
     eventListener: EventListener;
+    /** `--no-imports` from the command line. */
+    noImports?: boolean;
 }
 
 export class BridgeService {
@@ -28,6 +30,7 @@ export class BridgeService {
     private txSender: TransactionSender;
     private eventListener: EventListener;
     private cache: CacheManager;
+    private noImports: boolean;
 
     constructor(options: IBridgeServiceOptions) {
         this.config = options.config;
@@ -36,6 +39,7 @@ export class BridgeService {
         this.txSender = options.txSender;
         this.eventListener = options.eventListener;
         this.cache = options.cache;
+        this.noImports = options.noImports ?? false;
     }
 
     /** Initialize the bridge service: connect to Ethereum, load contracts, register handlers */
@@ -67,12 +71,24 @@ export class BridgeService {
 
     /** Register all RPC handlers with the router */
     registerHandlers(router: RpcRouter): void {
+        const policy = {
+            importsDisabled: this.noImports,
+            submissionsDisabled: this.config.noWitnessSubmissions,
+        };
+
+        if (policy.submissionsDisabled) {
+            console.log('nowitnesssubmissions is set: this keeper will not submit transactions.');
+        } else if (policy.importsDisabled) {
+            console.log('--no-imports is set: this keeper will not submit imports.');
+        }
+
         const deps: IHandlerDependencies = {
             provider: this.provider,
             contracts: this.contracts,
             txSender: this.txSender,
             cache: this.cache,
             config: this.config,
+            policy,
         };
 
         const handlers = createHandlers(deps);

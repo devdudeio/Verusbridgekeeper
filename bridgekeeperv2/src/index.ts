@@ -83,6 +83,7 @@ export class BridgeKeeper {
                 cache,
                 txSender,
                 eventListener,
+                noImports: config.noImports ?? false,
             });
 
             // Initialize: connect provider, load contracts

@@ -108,6 +108,13 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
             throw new Error('submitacceptednotarization requires [notarization, evidenceObj]');
         }
 
+        // Operator brake, checked before anything is signed. The legacy blocks
+        // this path on `noaccount || spendDisabled` (ethInteractor.js:1587).
+        // Note --no-imports does NOT gate notarizations, matching the legacy.
+        if (this.deps.policy.submissionsDisabled) {
+            return { error: true, message: 'Submissions disabled (nowitnesssubmissions)' };
+        }
+
         // Check wallet is available
         try {
             this.deps.provider.getWallet();

@@ -93,12 +93,16 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
         hasPrivateKey: true,
     } as any;
 
+    // Spending permitted by default; tests that exercise the brakes override it.
+    const policy = { importsDisabled: false, submissionsDisabled: false };
+
     return {
         cache,
         provider,
         contracts,
         txSender,
         config,
+        policy,
         ...overrides,
     } as IHandlerDependencies;
 }
