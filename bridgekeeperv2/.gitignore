@@ -10,3 +10,4 @@ review/
 # The repository root .gitignore excludes package-lock.json globally.
 # This subproject pins its dependency tree deliberately, so re-include it.
 !package-lock.json
+coverage/

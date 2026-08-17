@@ -39,8 +39,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: npm test
+      # Runs the suite with coverage instead of plain `npm test` — same tests,
+      # plus the ratchet. Below the thresholds in vitest.config.ts this fails.
+      - name: Test with coverage
+        run: npm run coverage
 
       # Reported, not enforced. A new advisory against any transitive
       # dependency would otherwise block unrelated pull requests, including
