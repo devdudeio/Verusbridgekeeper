@@ -179,6 +179,26 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
             height,
             stateroot: reverseBytes(removeHexPrefix(block.stateRoot ?? '')),
             blockhash: reverseBytes(removeHexPrefix(block.hash ?? '')),
+            // The legacy reads a different field: BigInt(block?.totalDifficulty
+            // || '0') at ethInteractor.js:1131. ethers v6 does not expose
+            // totalDifficulty on Block at all, so matching it literally would
+            // mean a raw eth_getBlockByNumber for one value.
+            //
+            // It reports the same thing here. Post-merge `difficulty` is 0,
+            // and the network agrees the Ethereum power is zero: every type-2
+            // proof root in the confirmed notarizations on VRSCTEST carries
+            //
+            //   "power": "0000…0000" (64 zeros), "gasprice": 5.00000000
+            //
+            // read from the daemon with `verus -chain=VRSCTEST
+            // getnotarizationdata vETH`. The type-1 (Verus) roots in the same
+            // notarizations carry real nonzero powers, so the zero is the
+            // Ethereum value and not an empty response. The legacy's `|| '0'`
+            // reaches the same result whether the node omits totalDifficulty
+            // or returns it as zero.
+            //
+            // Both keepers also accept a zero power outright in checkProofRoot
+            // below, so nothing downstream depends on the distinction.
             power: (block.difficulty ?? 0n).toString(16),
             gasprice: this.computeGasPriceString(height, gasPriceInSats, ticker),
         };
