@@ -44,8 +44,13 @@ export class GetCurrencyHandler implements IRpcHandler<unknown[], IGetCurrencyRe
 
         const currency = params[0] as string;
 
-        // Check cache
-        const cached = this.deps.cache.api.get<IGetCurrencyResult>('getCurrency');
+        // Cache per currency. The key used to be the constant 'getCurrency',
+        // so the first currency queried was returned for every subsequent
+        // one until the entry expired — a cache that answers wrongly rather
+        // than staleley. The legacy has the same defect
+        // (ethInteractor.js:849); this departs from it deliberately.
+        const cacheKey = `getCurrency:${currency}`;
+        const cached = this.deps.cache.api.get<IGetCurrencyResult>(cacheKey);
         if (cached) return cached;
 
         try {
@@ -110,7 +115,7 @@ export class GetCurrencyHandler implements IRpcHandler<unknown[], IGetCurrencyRe
                 bestcurrencystate: null,
             };
 
-            this.deps.cache.api.set('getCurrency', result, CURRENCY_CACHE_TTL);
+            this.deps.cache.api.set(cacheKey, result, CURRENCY_CACHE_TTL);
             return result;
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);
