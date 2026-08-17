@@ -57,8 +57,10 @@ export class BridgeService {
         });
 
         this.eventListener.onNotarization((event) => {
-            // Invalidate caches on new notarization
-            this.cache.clear();
+            // Invalidate cached answers, but not the duplicate-submission
+            // guards: a new notarization is exactly when resubmitting the
+            // same one would do damage.
+            this.cache.clearResponseCaches();
             // The event carries no Verus height (see EventListener), so report
             // what it does carry rather than printing a constant 0.
             console.log(

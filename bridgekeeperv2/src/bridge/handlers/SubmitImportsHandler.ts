@@ -157,7 +157,7 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
                 const processed = await delegator.checkImport(importObj.txid);
                 if (processed) {
                     // Already processed — return last known hash
-                    const lastHash = this.deps.cache.api.get<string>('lastSubmitImportHash');
+                    const lastHash = this.deps.cache.submissions.get<string>('lastSubmitImportHash');
                     return { txid: lastHash ?? undefined };
                 }
             }
@@ -179,7 +179,7 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
                 { gasLimit: BigInt(SUBMIT_IMPORT_MAX_GAS) },
             );
 
-            this.deps.cache.api.set('lastSubmitImportHash', result.hash);
+            this.deps.cache.submissions.set('lastSubmitImportHash', result.hash);
             return { txid: result.hash };
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);

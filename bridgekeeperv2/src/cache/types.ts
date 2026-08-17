@@ -10,6 +10,8 @@ export interface ICacheConfig {
     blockTtlMs?: number;
     /** TTL for import data cache in ms (default: 300000) */
     importTtlMs?: number;
+    /** Entries kept per store before the oldest are evicted (default: 1000) */
+    maxEntriesPerStore?: number;
 }
 
 /** A single cache entry with expiration */

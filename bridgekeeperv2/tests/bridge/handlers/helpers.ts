@@ -14,6 +14,7 @@ import { ETH_PROOF, EXPORT_SET, DELEGATOR_ADDRESS } from '../../fixtures/exportS
 export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHandlerDependencies {
     const cache = {
         api: { get: vi.fn().mockReturnValue(null), set: vi.fn(), clear: vi.fn() },
+        submissions: { get: vi.fn().mockReturnValue(null), set: vi.fn(), clear: vi.fn() },
         block: { get: vi.fn().mockReturnValue(null), set: vi.fn(), clear: vi.fn() },
         import: { get: vi.fn().mockReturnValue(null), set: vi.fn(), clear: vi.fn() },
         set: vi.fn(),

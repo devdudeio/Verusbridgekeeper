@@ -148,7 +148,7 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
 
         // 3. Check duplicate
         const txidObj = evidenceObj.output;
-        const lastTxid = this.deps.cache.api.get<string>('lastNotarizationTxid');
+        const lastTxid = this.deps.cache.submissions.get<string>('lastNotarizationTxid');
         if (lastTxid && lastTxid === txidObj.txid) {
             return '0';
         }
@@ -173,7 +173,7 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
                 { gasLimit: BigInt(NOTARIZATION_MAX_GAS) },
             );
 
-            this.deps.cache.api.set('lastNotarizationTxid', txidObj.txid);
+            this.deps.cache.submissions.set('lastNotarizationTxid', txidObj.txid);
             return { txid: result.hash };
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);

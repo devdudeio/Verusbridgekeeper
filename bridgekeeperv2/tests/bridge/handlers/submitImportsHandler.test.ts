@@ -33,8 +33,9 @@ describe('SubmitImportsHandler', () => {
     it('should skip already processed imports', async () => {
         const delegator = deps.contracts.getDelegator();
         (delegator.checkImport as any).mockResolvedValue(true);
-        // Store a last hash in cache
-        (deps.cache.api.get as any).mockReturnValue('0xpreviousTx');
+        // The last submitted hash lives in the submissions store, which
+        // survives the cache clear a notarization event triggers.
+        (deps.cache.submissions.get as any).mockReturnValue('0xpreviousTx');
 
         const result = await handler.handle([{ txid: '0xabc123' }]);
         expect(result.txid).toBe('0xpreviousTx');

@@ -27,6 +27,7 @@ export class BridgeKeeper {
     private rpcServer: RpcServer | null = null;
     private bridgeService: BridgeService | null = null;
     private configManager: ConfigManager | null = null;
+    private cache: CacheManager | null = null;
     private log: (...args: unknown[]) => void = () => {};
 
     /**
@@ -74,6 +75,10 @@ export class BridgeKeeper {
                 blockTtlMs: GLOBAL_TIME_DELTA * 5,
                 importTtlMs: GLOBAL_TIME_DELTA * 5,
             });
+            // prune() existed but had no caller, and the live keys are unique
+            // per call, so nothing was ever re-read and nothing ever expired.
+            cache.startPruning();
+            this.cache = cache;
 
             // --- Bridge service (wires handlers + Ethereum layer) ---
             const bridgeService = new BridgeService({
@@ -129,14 +134,20 @@ export class BridgeKeeper {
      */
     async stop(): Promise<boolean | Error> {
         try {
+            // Stop accepting before tearing down what serves requests.
+            if (this.rpcServer) {
+                await this.rpcServer.close();
+                this.rpcServer = null;
+            }
+
             if (this.bridgeService) {
                 await this.bridgeService.shutdown();
                 this.bridgeService = null;
             }
 
-            if (this.rpcServer) {
-                await this.rpcServer.close();
-                this.rpcServer = null;
+            if (this.cache) {
+                this.cache.stopPruning();
+                this.cache = null;
             }
 
             console.log('Bridgekeeper stopped.');
