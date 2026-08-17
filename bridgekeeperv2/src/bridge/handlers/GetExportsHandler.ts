@@ -40,10 +40,7 @@ import {
     toBase58Check,
     fromBase58Check,
 } from 'verus-typescript-primitives';
-import {
-    I_ADDR_VERSION,
-    R_ADDR_VERSION,
-} from 'verus-typescript-primitives/dist/constants/vdxf';
+import { I_ADDRESS_VERSION as I_ADDR_VERSION } from '../../config/vdxf-constants';
 
 /** Transfer flag: cross-system transfer */
 const CROSS_SYSTEM = 0x40;

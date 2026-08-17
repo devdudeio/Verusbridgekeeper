@@ -17,9 +17,9 @@ import {
     toBase58Check,
 } from 'verus-typescript-primitives';
 import {
-    I_ADDR_VERSION,
-    R_ADDR_VERSION,
-} from 'verus-typescript-primitives/dist/constants/vdxf';
+    I_ADDRESS_VERSION as I_ADDR_VERSION,
+    R_ADDRESS_VERSION as R_ADDR_VERSION,
+} from '../config/vdxf-constants';
 import {
     FLAG_START_NOTARIZATION,
     FLAG_LAUNCH_CONFIRMED,

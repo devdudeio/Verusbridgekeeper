@@ -13,7 +13,7 @@ import { IRpcHandler } from '../../server/types';
 import { IGetCurrencyResult, IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
 import { fromBase58Check, toBase58Check } from 'verus-typescript-primitives';
-import { I_ADDR_VERSION } from 'verus-typescript-primitives/dist/constants/vdxf';
+import { I_ADDRESS_VERSION as I_ADDR_VERSION } from '../../config/vdxf-constants';
 
 /** Cache TTL for currency data: 60 seconds */
 const CURRENCY_CACHE_TTL = 60_000;
