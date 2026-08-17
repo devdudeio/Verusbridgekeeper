@@ -10,7 +10,11 @@ export interface IProviderOptions {
     autoReconnect?: boolean;
     /** Reconnection attempt interval in ms */
     reconnectIntervalMs?: number;
-    /** Max reconnection attempts */
+    /**
+     * Number of failed attempts after which reconnection is escalated in the
+     * log. Reconnection itself does NOT stop: a keeper that gives up turns a
+     * recoverable node restart into a manual-restart incident.
+     */
     maxReconnectAttempts?: number;
     /** Interval between WebSocket ping frames (ms). Default: 30000 */
     heartbeatIntervalMs?: number;

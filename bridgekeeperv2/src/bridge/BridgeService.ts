@@ -55,7 +55,11 @@ export class BridgeService {
         this.eventListener.onNotarization((event) => {
             // Invalidate caches on new notarization
             this.cache.clear();
-            console.log(`New notarization at Verus height: ${event.verusHeight}`);
+            // The event carries no Verus height (see EventListener), so report
+            // what it does carry rather than printing a constant 0.
+            console.log(
+                `New notarization at ETH height ${event.ethHeight} (tx ${event.txid})`,
+            );
         });
 
         await this.eventListener.start();

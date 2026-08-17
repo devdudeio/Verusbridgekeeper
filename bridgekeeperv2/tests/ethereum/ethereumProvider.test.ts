@@ -33,9 +33,15 @@ class FakeSocket {
     // want here — the heartbeat is not under test.
 }
 
+interface FakeProvider {
+    websocket: FakeSocket;
+    getBlockNumber: ReturnType<typeof vi.fn>;
+    destroy: ReturnType<typeof vi.fn>;
+}
+
 /** A provider whose readiness call can be made to succeed or fail. */
 function fakeProvider(opts: { healthy: boolean }): {
-    provider: Record<string, unknown>;
+    provider: FakeProvider;
     socket: FakeSocket;
     destroyed: () => number;
 } {
@@ -102,10 +108,12 @@ describe('EthereumProvider connection lifecycle', () => {
         expect(first.destroyed()).toBe(1);
     });
 
-    it('gives up after maxReconnectAttempts', async () => {
-        // Regression: connect() reset reconnectAttempts to 0 and the retry
-        // loop called connect(), so the bound was unreachable and the loop
-        // ran forever. The counter must survive the attempts it bounds.
+    it('escalates but keeps retrying past maxReconnectAttempts', async () => {
+        // The keeper must not give up on an outage. An earlier revision of
+        // this fix stopped after maxReconnectAttempts, which left the process
+        // alive but permanently offline: reconnectAttempts stayed at the cap,
+        // so every later 'close' found the loop condition already false and
+        // returned immediately. A node restart then needed a human.
         const healthy = fakeProvider({ healthy: true });
         const dead = fakeProvider({ healthy: false });
         let call = 0;
@@ -128,11 +136,40 @@ describe('EthereumProvider connection lifecycle', () => {
         vi.spyOn(console, 'log').mockImplementation(() => {});
 
         healthy.socket.emit('close');
-        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(2_000);
 
-        expect(errors.some((e) => e.includes('Failed to reconnect after 3 attempts'))).toBe(true);
-        // Three attempts, not an unbounded stream of them.
-        expect(dead.provider.getBlockNumber).toHaveBeenCalledTimes(3);
+        expect(errors.some((e) => e.includes('Still disconnected after 3 attempts'))).toBe(true);
+        // Well past the escalation threshold, still trying.
+        expect(dead.provider.getBlockNumber.mock.calls.length).toBeGreaterThan(3);
+    });
+
+    it('recovers when the node returns long after the escalation threshold', async () => {
+        const healthy = fakeProvider({ healthy: true });
+        const flaky = { healthy: false };
+        const recovered = fakeProvider(flaky);
+        let call = 0;
+        const eth = new EthereumProvider(
+            {
+                url: 'ws://unused',
+                autoReconnect: true,
+                maxReconnectAttempts: 2,
+                reconnectIntervalMs: 10,
+                maxReconnectIntervalMs: 40,
+            },
+            () => (call++ === 0 ? healthy.provider : recovered.provider) as never,
+        );
+
+        await eth.connect();
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+
+        healthy.socket.emit('close');
+        await vi.advanceTimersByTimeAsync(1_000); // burn through the budget
+
+        flaky.healthy = true; // the node comes back
+        await vi.advanceTimersByTimeAsync(1_000);
+
+        expect(await eth.isOnline()).toBe(true);
     });
 
     it('does not reconnect after disconnect()', async () => {

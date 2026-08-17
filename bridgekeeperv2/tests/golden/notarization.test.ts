@@ -7,10 +7,15 @@
  * accepted on Sepolia (receipt status 0x1), decoded from its calldata. That
  * makes it ground truth for the wire format rather than a second opinion.
  *
- * At this commit the codec does NOT reproduce that format. The tests below
- * pin the discrepancy exactly so the fix can be verified rather than
- * asserted; they are rewritten into equality assertions by the commit that
- * fixes it.
+ * The codec reproduces that format as of the map-key fix. The equality
+ * assertion below is against the legacy's output for a live notarization,
+ * which was independently confirmed to agree with the accepted calldata —
+ * so it is a check against a real wire format, not against this code's own
+ * behaviour.
+ *
+ * The first two tests assert properties of the fixture itself and cannot
+ * fail on a source regression; they document what the recorded bytes mean.
+ * The tests under the second describe() are the ones with teeth.
  */
 
 import { describe, it, expect } from 'vitest';

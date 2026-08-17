@@ -322,18 +322,19 @@ export class EthereumProvider {
         if (this.reconnecting || this.stopped) return;
         this.reconnecting = true;
 
-        const maxAttempts = this.options.maxReconnectAttempts;
+        const escalateAfter = this.options.maxReconnectAttempts;
 
         try {
-            while (this.reconnectAttempts < maxAttempts) {
-                if (this.stopped) return;
-
+            // Retry until it works or disconnect() is called. A bridge keeper
+            // whose Ethereum node restarts must come back on its own; giving
+            // up converts a recoverable outage into a manual-restart incident.
+            while (!this.stopped) {
                 this.reconnectAttempts++;
-                console.log(`Reconnection attempt ${this.reconnectAttempts}/${maxAttempts}...`);
+                console.log(`Reconnection attempt ${this.reconnectAttempts}...`);
 
                 try {
                     // openConnection(), not connect(): connect() resets the
-                    // attempt counter this loop is bounded by.
+                    // attempt counter that drives the backoff.
                     await this.openConnection(this.lastPrivateKey);
                     console.log('Successfully reconnected to WebSocket provider.');
                     this.reconnectAttempts = 0;
@@ -354,11 +355,16 @@ export class EthereumProvider {
                     console.error(
                         `Reconnection failed: ${err instanceof Error ? err.message : err}`,
                     );
+                    if (this.reconnectAttempts === escalateAfter) {
+                        console.error(
+                            `Still disconnected after ${escalateAfter} attempts. ` +
+                                `Continuing to retry every ${this.options.maxReconnectIntervalMs} ms. ` +
+                                `The bridge is not processing while this persists.`,
+                        );
+                    }
                     await new Promise((resolve) => setTimeout(resolve, this.backoffMs()));
                 }
             }
-
-            console.error(`Failed to reconnect after ${maxAttempts} attempts.`);
         } finally {
             this.reconnecting = false;
         }

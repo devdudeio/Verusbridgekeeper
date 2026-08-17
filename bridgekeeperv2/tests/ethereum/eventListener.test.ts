@@ -62,15 +62,29 @@ describe('EventListener', () => {
         expect(h.removeAllListeners).not.toHaveBeenCalled();
     });
 
-    it('does not stack listeners across reconnects', async () => {
+    it('re-subscribes after a reconnect', async () => {
         const h = makeHarness();
         await h.listener.start();
         await h.triggerReconnect();
 
-        // Two subscriptions per start, one reconnect => four, and each new
-        // listener is a fresh function rather than a duplicate of the old.
+        // Two subscriptions per start, one reconnect => four.
         expect(h.on).toHaveBeenCalledTimes(4);
-        expect(h.on.mock.calls[2][1]).not.toBe(h.on.mock.calls[0][1]);
+    });
+
+    it('unsubscribes the block listener if the filter subscription fails', async () => {
+        // Otherwise the block subscription is orphaned: the next start()
+        // overwrites the stored reference, so stop() can never remove the
+        // first one and every block dispatches twice.
+        const h = makeHarness();
+        h.on.mockImplementationOnce(async () => {}).mockImplementationOnce(async () => {
+            throw new Error('subscription refused');
+        });
+
+        await expect(h.listener.start()).rejects.toThrow(/subscription refused/);
+
+        expect(h.off).toHaveBeenCalledTimes(1);
+        expect(h.off.mock.calls[0][0]).toBe('block');
+        expect(h.off.mock.calls[0][1]).toBe(h.on.mock.calls[0][1]);
     });
 
     it('stays stoppable when the provider is already gone', async () => {

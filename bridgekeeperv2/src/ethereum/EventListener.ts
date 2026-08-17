@@ -35,17 +35,12 @@ export class EventListener {
         this.provider = provider;
         this.contracts = contracts;
 
-        // Re-subscribe after the provider reconnects.
+        // Re-subscribe after the provider reconnects. The old subscriptions
+        // die with the old provider object, which openConnection() destroys,
+        // so there is nothing to unsubscribe here — only to re-attach.
         this.provider.onReconnect(async () => {
             if (!this.listening) return;
             console.log('EventListener: re-subscribing after reconnect...');
-            // Drop the references to the old socket's subscriptions before
-            // attaching to the new one. Previously the flag was simply flipped
-            // and start() called, which stacked a fresh set of listeners on
-            // top of the stale ones on every reconnect.
-            this.blockListener = null;
-            this.notarizationListener = null;
-            this.notarizationFilter = null;
             this.listening = false;
             await this.start();
         });
@@ -84,7 +79,18 @@ export class EventListener {
         };
 
         await ethProvider.on('block', this.blockListener);
-        await ethProvider.on(this.notarizationFilter, this.notarizationListener);
+        try {
+            await ethProvider.on(this.notarizationFilter, this.notarizationListener);
+        } catch (err) {
+            // Undo the block subscription. Leaving it attached would orphan it:
+            // the next start() overwrites this.blockListener, so stop() could
+            // never remove the first one and every block would dispatch twice.
+            await ethProvider.off('block', this.blockListener);
+            this.blockListener = null;
+            this.notarizationListener = null;
+            this.notarizationFilter = null;
+            throw err;
+        }
 
         // Set last: if either subscription throws, the listener is not left
         // marked as running, which previously made every later start() a no-op.
@@ -133,7 +139,14 @@ export class EventListener {
 
     private async dispatchNotarization(log: ethers.Log): Promise<void> {
         const event: INotarizationEvent = {
-            verusHeight: parseVerusHeight(log),
+            // The event carries no Verus height. Its data is a single 32-byte
+            // word, and on VRSCTEST/Sepolia that word holds a hash, not a
+            // height — e.g. 0x659ac57126a6a840…f2a3f1f7 in block 11467024.
+            // abi/VerusDelegator.json declares no events at all, so there is
+            // nothing to decode it against; the legacy subscribes to the same
+            // topic and never reads the data either. Left at 0 rather than
+            // decoded into a plausible-looking wrong number.
+            verusHeight: 0,
             ethHeight: log.blockNumber,
             txid: log.transactionHash,
             blockHash: log.blockHash,
@@ -149,17 +162,3 @@ export class EventListener {
     }
 }
 
-/**
- * Read the notarized Verus height from the event payload.
- *
- * The height is the first 32-byte word of the log data. Previously this was
- * hardcoded to 0 behind a "parse from log.data or log.topics" comment, so
- * every consumer — including the log line BridgeService prints on each
- * notarization — reported height 0.
- */
-function parseVerusHeight(log: ethers.Log): number {
-    const data = log.data?.startsWith('0x') ? log.data.slice(2) : (log.data ?? '');
-    if (data.length < 64) return 0;
-    const height = BigInt('0x' + data.slice(0, 64));
-    return height <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(height) : 0;
-}
