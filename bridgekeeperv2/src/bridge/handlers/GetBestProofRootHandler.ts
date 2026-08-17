@@ -220,12 +220,22 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         const check3 = !check1 && pr.height >= forkHeight3;
         const check2 = !check1 && !check3 && pr.height >= forkHeight2;
 
-        // Fetch block data (cached)
+        // Fetch block data (cached).
+        //
+        // A failure here is NOT a verdict on the proof root. Returning false
+        // told the daemon "this candidate is invalid" when the truth was
+        // "the Ethereum node did not answer" — so a provider hiccup could
+        // make every candidate look invalid and the daemon act on it. The
+        // legacy throws (ethInteractor.js:1186); the error propagates out of
+        // the handler and the server renders it as an error response.
         let localRoot: Record<string, unknown>;
         try {
             localRoot = await this.getProofRoot(pr.height, ticker);
-        } catch {
-            return false;
+        } catch (err) {
+            throw new Error(
+                `checkProofRoot: could not read block ${pr.height}: ` +
+                    `${err instanceof Error ? err.message : String(err)}`,
+            );
         }
 
         // Check stateroot and blockhash match

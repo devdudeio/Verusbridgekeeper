@@ -58,6 +58,36 @@ describe('GetBestProofRootHandler response shape', () => {
         await expect(handler.handle([])).rejects.toThrow(/requires/);
     });
 
+    it('does not report a provider failure as an invalid proof root', async () => {
+        // Returning false told the daemon "this candidate is invalid" when
+        // the truth was "the node did not answer", so a provider hiccup could
+        // make every candidate look invalid.
+        const ethProvider = deps.provider.getProvider() as unknown as {
+            getBlock: { mockRejectedValue: (e: Error) => void };
+        };
+        ethProvider.getBlock.mockRejectedValue(new Error('connection lost'));
+
+        await expect(
+            handler.handle([
+                {
+                    proofroots: [
+                        {
+                            // Must pass the cheap field checks to reach the
+                            // block fetch this test is about.
+                            version: 1,
+                            type: 2,
+                            systemid: 'iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm',
+                            height: 7_000_000,
+                            stateroot: 'ab'.repeat(32),
+                            blockhash: 'cd'.repeat(32),
+                            power: '0',
+                        },
+                    ],
+                },
+            ]),
+        ).rejects.toThrow(/could not read block/);
+    });
+
     it('errors rather than inventing a shape when no block is available', async () => {
         // The legacy answers {result:{error:true}} here
         // (ethInteractor.js:1015). Returning bestindex -1 would be
