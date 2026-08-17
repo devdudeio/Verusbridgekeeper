@@ -82,10 +82,16 @@ program
         }
 
         // Handle graceful shutdown
+        // An RPC `stop` tears everything down; without this the process would
+        // stay alive with no listener and no Ethereum connection, held open
+        // by process.stdin.resume() below — a zombie a supervisor reports as
+        // healthy.
+        bridge.onShutdownComplete = (code: number) => process.exit(code);
+
         const shutdown = async () => {
             console.log('\nShutting down...');
-            await bridge.stop();
-            process.exit(0);
+            const result = await bridge.stop();
+            process.exit(result instanceof Error ? 1 : 0);
         };
 
         process.on('SIGINT', shutdown);

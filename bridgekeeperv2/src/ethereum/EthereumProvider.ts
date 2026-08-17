@@ -18,6 +18,9 @@ import { IProviderOptions } from './types';
  */
 const MIN_RECONNECT_INTERVAL_MS = 100;
 
+/** Upper bound on a liveness probe, so asking "are we healthy" cannot hang. */
+const HEALTH_CHECK_TIMEOUT_MS = 5_000;
+
 interface RawWebSocket extends ethers.WebSocketLike {
     ping(data?: unknown, mask?: boolean, cb?: (err: Error) => void): void;
     on(event: string, listener: (...args: unknown[]) => void): this;
@@ -193,14 +196,29 @@ export class EthereumProvider {
         return this.options.txConfirmTimeoutMs;
     }
 
-    /** Check if the WebSocket connection is alive */
-    async isOnline(): Promise<boolean> {
+    /**
+     * Check if the WebSocket connection is alive.
+     *
+     * Bounded: getBlockNumber() on a half-open socket never settles, and this
+     * is called from the health path and from every getexports, so an
+     * unbounded wait here hangs the thing asking whether we are healthy.
+     */
+    async isOnline(timeoutMs = HEALTH_CHECK_TIMEOUT_MS): Promise<boolean> {
+        if (!this.provider) return false;
+
+        let timer: ReturnType<typeof setTimeout> | undefined;
         try {
-            if (!this.provider) return false;
-            await this.provider.getBlockNumber();
+            await Promise.race([
+                this.provider.getBlockNumber(),
+                new Promise<never>((_resolve, reject) => {
+                    timer = setTimeout(() => reject(new Error('health check timed out')), timeoutMs);
+                }),
+            ]);
             return true;
         } catch {
             return false;
+        } finally {
+            if (timer) clearTimeout(timer);
         }
     }
 

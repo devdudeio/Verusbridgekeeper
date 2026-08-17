@@ -172,6 +172,30 @@ describe('EthereumProvider connection lifecycle', () => {
         expect(await eth.isOnline()).toBe(true);
     });
 
+    it('reports unhealthy rather than hanging on a socket that never replies', async () => {
+        // isOnline() drives the health path and every getexports. An
+        // unbounded getBlockNumber() on a half-open socket meant asking
+        // whether the keeper was healthy could hang indefinitely.
+        const socket = new FakeSocket();
+        const provider = {
+            websocket: socket,
+            getBlockNumber: vi
+                .fn()
+                .mockResolvedValueOnce(1) // connect() succeeds
+                .mockImplementation(() => new Promise(() => {})), // then never settles
+            destroy: vi.fn(async () => {}),
+        };
+        const eth = new EthereumProvider(
+            { url: 'ws://unused', autoReconnect: false },
+            () => provider as never,
+        );
+        await eth.connect();
+
+        const probe = eth.isOnline(1_000);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(await probe).toBe(false);
+    });
+
     it('never puts the private key in an error message', async () => {
         // ethers embeds the offending value in its INVALID_ARGUMENT message,
         // so a malformed key used to be echoed verbatim into console.error.

@@ -28,6 +28,25 @@ export class BridgeKeeper {
     private bridgeService: BridgeService | null = null;
     private configManager: ConfigManager | null = null;
     private cache: CacheManager | null = null;
+
+    /**
+     * Invoked once an RPC-initiated shutdown has completed, with the exit
+     * code the process should use. Injected rather than calling process.exit
+     * here, so importing this class does not give it the power to end
+     * someone else's process. The CLI supplies process.exit.
+     */
+    onShutdownComplete: (code: number) => void = () => {};
+
+    /** Run the shutdown requested over RPC and report the outcome. */
+    private async shutdownFromRpc(): Promise<void> {
+        const result = await this.stop();
+        if (result instanceof Error) {
+            console.error('Shutdown requested over RPC failed:', result.message);
+            this.onShutdownComplete(1);
+            return;
+        }
+        this.onShutdownComplete(0);
+    }
     private log: (...args: unknown[]) => void = () => {};
 
     /**
@@ -103,8 +122,17 @@ export class BridgeKeeper {
             router.register({
                 method: 'stop',
                 handle: async () => {
-                    // Schedule stop asynchronously so the RPC response can be sent first
-                    setTimeout(() => this.stop(), 100);
+                    // Shut down after the response has been written. The
+                    // previous 100 ms setTimeout was a race: nothing
+                    // guaranteed the response had flushed, and nothing
+                    // observed whether the shutdown succeeded.
+                    //
+                    // The process then exits. Previously stop() tore
+                    // everything down and returned, leaving a process with no
+                    // listener and no Ethereum connection that
+                    // process.stdin.resume() kept alive forever — a zombie a
+                    // supervisor reports as healthy.
+                    setTimeout(() => void this.shutdownFromRpc(), 0);
                     return { result: 'Bridgekeeper stopping...' };
                 },
             });
