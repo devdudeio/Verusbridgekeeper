@@ -62,7 +62,7 @@ export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
 }> {
     const abi = await import('../../abi/VerusDelegator.json');
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
-    await waitUntilReady(provider);
+    await readyOrDestroy(provider);
     const delegator = new ethers.Contract(
         ctx.delegatorAddress,
         abi.default,
@@ -100,6 +100,24 @@ async function waitUntilReady(provider: ethers.WebSocketProvider): Promise<void>
 const READY_TIMEOUT_MS = 15_000;
 
 /**
+ * Wait for the node, closing the socket if it never answers.
+ *
+ * Callers destroy the provider in a `finally` around the object this module
+ * returns, so a throw from inside the builder happens before they hold it —
+ * leaving an open WebSocket that keeps the process alive with nothing driving
+ * it. Only reachable since the readiness check became able to fail at all;
+ * `await provider.ready` could not.
+ */
+async function readyOrDestroy(provider: ethers.WebSocketProvider): Promise<void> {
+    try {
+        await waitUntilReady(provider);
+    } catch (err) {
+        await provider.destroy();
+        throw err;
+    }
+}
+
+/**
  * Helper: create an ethers.js WebSocket provider + wallet + delegator contract
  * for use in CLI tools that send transactions.
  * Throws if no private key is configured.
@@ -115,7 +133,7 @@ export async function createToolProvider(ctx: IToolContext): Promise<{
     }
     const abi = await import('../../abi/VerusDelegator.json');
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
-    await waitUntilReady(provider);
+    await readyOrDestroy(provider);
     const wallet = new ethers.Wallet(ctx.privateKey, provider);
     const delegator = new ethers.Contract(
         ctx.delegatorAddress,

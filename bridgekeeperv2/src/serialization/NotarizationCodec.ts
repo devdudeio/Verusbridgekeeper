@@ -576,7 +576,17 @@ function deserializeCoinbaseCurrencyState(r: BufReader): ICoinbaseCurrencyState 
         ? state.reservecurrencies
         : state.launchcurrencies;
 
-    state.currencies = deserializeCurrenciesMap(r, currencyItems ?? []);
+    if (!currencyItems) {
+        // Not `?? []`. An empty list makes deserializeCurrenciesMap read
+        // nothing while the wire still announces counts, which desynchronises
+        // the reader for everything after it — silently. Unreachable today
+        // (the same flags choose the list in both directions), and it stays
+        // that way by failing rather than defaulting.
+        throw new Error(
+            `Currency state ${state.currencyid ?? '<unknown>'} has no currency list to read`,
+        );
+    }
+    state.currencies = deserializeCurrenciesMap(r, currencyItems);
 
     return state as ICoinbaseCurrencyState;
 }
@@ -667,10 +677,14 @@ function deserializeCurrenciesMap(
         result[item.currencyid] = {};
     }
 
-    // Read each field array in order. The reader must be advanced for every
-    // element the count announces, even one whose currency is not in
-    // currencyItems — skipping the read would desynchronise everything after
-    // it — so the bounds check guards the assignment, not the read.
+    // Read each field array in order.
+    //
+    // The bound is on the loop, so an announced count larger than
+    // currencyItems stops early and leaves the rest of that array unread —
+    // desynchronising the reader for everything after it. That is inherited
+    // behaviour, unchanged here, and it is why the caller now refuses to pass
+    // an empty list rather than defaulting to one. `assign` guards the
+    // assignment; it does not make the read safe.
     const assign = (index: number, field: keyof ICurrencyStateEntry, value: string): void => {
         const item = currencyItems[index];
         if (!item) return;
