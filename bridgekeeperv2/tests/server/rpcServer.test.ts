@@ -134,3 +134,74 @@ describe('RpcServer error envelope', () => {
         );
     });
 });
+
+describe('RpcServer queue and timeout', () => {
+    let server: RpcServer;
+    let port: number;
+    let release: (() => void) | null = null;
+
+    beforeEach(async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+
+        const router = new RpcRouter();
+        router.register(
+            {
+                method: 'slow',
+                handle: () => new Promise((resolve) => {
+                    release = () => resolve({ done: true });
+                }),
+            },
+            { method: 'ok', handle: async () => ({ value: 1 }) },
+        );
+
+        server = new RpcServer(router, {
+            port: 0,
+            userpass: `${USER}:${PASS}`,
+            allowIp: '127.0.0.1',
+            requestTimeoutMs: 250,
+            maxQueueLength: 2,
+            debug: false,
+        });
+        await server.listen();
+        port = server.boundPort;
+    });
+
+    afterEach(async () => {
+        release?.();
+        release = null;
+        await server.close();
+        vi.restoreAllMocks();
+    });
+
+    it('fails a handler that exceeds the request timeout', async () => {
+        const r = await call(port, { method: 'slow', params: [] });
+        expect(r.status).toBe(500);
+        expect((r.body.result as { message: string }).message).toMatch(/Handler timeout/);
+    });
+
+    it('sheds load instead of queueing without bound', async () => {
+        // One in flight plus maxQueueLength waiting; anything beyond that is
+        // rejected rather than accepted and left to rot behind a full queue.
+        const all = Array.from({ length: 6 }, () => call(port, { method: 'slow', params: [] }));
+        const results = await Promise.all(all);
+
+        const shed = results.filter((r) => r.status === 503);
+        expect(shed.length).toBeGreaterThan(0);
+        expect((shed[0].body.result as { message: string }).message).toMatch(/busy/);
+
+        // The ones that were accepted fail on the handler timeout, not by
+        // hanging forever.
+        expect(results.filter((r) => r.status === 500).length).toBeGreaterThan(0);
+    });
+
+    it('does not leave a timer pending after a fast response', async () => {
+        // The losing race timer used to be left running for its full
+        // duration on every request.
+        const before = process.getActiveResourcesInfo?.().filter((r) => r === 'Timeout').length ?? 0;
+        await call(port, { method: 'ok', params: [] });
+        await new Promise((r) => setTimeout(r, 20));
+        const after = process.getActiveResourcesInfo?.().filter((r) => r === 'Timeout').length ?? 0;
+        expect(after).toBeLessThanOrEqual(before);
+    });
+});

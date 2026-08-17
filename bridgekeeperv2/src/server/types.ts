@@ -36,8 +36,10 @@ export interface IServerConfig {
     port: number;
     userpass: string;
     allowIp: string;
-    concurrency?: number;
+    /** How long a single handler may run before the request fails. Default 15000. */
     requestTimeoutMs?: number;
+    /** Requests allowed to wait for the serial worker before shedding. Default 64. */
+    maxQueueLength?: number;
     /** When true, log full request params and response data to console */
     debug?: boolean;
 }

@@ -10,6 +10,19 @@ import { IServerConfig, IRpcRequest, IRpcResponse } from './types';
 /** Rolling buffer for recent log entries */
 const MAX_LOG_ENTRIES = 20;
 
+/**
+ * Requests waiting for the serial worker before new ones are shed.
+ * Anything beyond this will have timed out on the client before it is
+ * reached, so queueing it only consumes memory and a socket.
+ */
+const DEFAULT_MAX_QUEUE_LENGTH = 64;
+
+/** How long a single handler may run before the request fails. */
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+
+/** How long shutdown waits for in-flight connections before forcing them. */
+const DEFAULT_SHUTDOWN_GRACE_MS = 5_000;
+
 export class RpcServer {
     private server: http.Server;
     private router: RpcRouter;
@@ -38,16 +51,41 @@ export class RpcServer {
         });
     }
 
-    /** Stop the server */
-    close(): Promise<void> {
+    /**
+     * Stop the server.
+     *
+     * server.close() only stops accepting and then waits for every open
+     * connection to end by itself. With HTTP keep-alive that can be never, so
+     * shutdown would hang indefinitely. Idle sockets are closed immediately
+     * and the rest are given a grace period before being destroyed.
+     */
+    close(graceMs = DEFAULT_SHUTDOWN_GRACE_MS): Promise<void> {
         return new Promise((resolve, reject) => {
-            this.server.close((err) => {
+            let settled = false;
+            const finish = (err?: Error): void => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(graceTimer);
                 if (err) reject(err);
                 else {
                     this.addLog('Bridgekeeper stopped');
                     resolve();
                 }
-            });
+            };
+
+            const graceTimer = setTimeout(() => {
+                this.addLog(`Forcing shutdown after ${graceMs} ms`);
+                this.server.closeAllConnections?.();
+                finish();
+            }, graceMs);
+            // Do not hold the process open just to wait for the grace period.
+            graceTimer.unref?.();
+
+            this.server.close((err) => finish(err ?? undefined));
+
+            // Connections sitting idle between keep-alive requests will never
+            // end on their own; in-flight ones are left to finish.
+            this.server.closeIdleConnections?.();
         });
     }
 
@@ -116,8 +154,22 @@ export class RpcServer {
         response: http.ServerResponse,
         body: string,
     ): void {
+        // Shed load rather than growing without bound. Requests are processed
+        // one at a time, so an unbounded queue under load just accumulates
+        // work that will already have timed out by the time it is reached,
+        // while holding every socket and body in memory.
+        const maxQueued = this.config.maxQueueLength ?? DEFAULT_MAX_QUEUE_LENGTH;
+        if (this.queue.length >= maxQueued) {
+            this.addLog(`Error: queue full (${maxQueued}), rejecting request`);
+            console.error(`RPC queue full (${maxQueued} waiting); rejecting request`);
+            this.send(response, 503, {
+                result: { error: true, message: 'Bridgekeeper busy, try again' },
+            });
+            return;
+        }
+
         this.queue.push({ request, response, body });
-        this.processQueue();
+        void this.processQueue();
     }
 
     /** Process queued requests one at a time */
@@ -125,12 +177,31 @@ export class RpcServer {
         if (this.processing) return;
         this.processing = true;
 
-        while (this.queue.length > 0) {
-            const task = this.queue.shift()!;
-            await this.processRequest(task.response, task.body);
-        }
+        try {
+            while (this.queue.length > 0) {
+                const task = this.queue.shift()!;
 
-        this.processing = false;
+                // The peer may have given up while this waited its turn.
+                // Running the handler anyway costs an Ethereum round trip and
+                // writes to a socket nobody is reading.
+                //
+                // Test the response, never the request: Node marks a fully
+                // consumed IncomingMessage as destroyed once its body has been
+                // read, so `request.destroyed` is true for every queued
+                // request and would drop all of them.
+                if (task.response.writableEnded || task.response.destroyed) {
+                    this.addLog('Dropped a queued request whose client had gone');
+                    console.error('Dropped a queued RPC request; client had disconnected');
+                    continue;
+                }
+
+                await this.processRequest(task.response, task.body);
+            }
+        } finally {
+            // Without this, a throw escaping processRequest would strand the
+            // flag and the queue would never be drained again.
+            this.processing = false;
+        }
     }
 
     /** Process a single RPC request with timeout protection */
@@ -138,22 +209,12 @@ export class RpcServer {
         response: http.ServerResponse,
         body: string,
     ): Promise<void> {
+        // One timeout, not two. There used to be an outer 20 s timer as well
+        // as a 15 s race inside; the race always won, so the outer timer's
+        // 504 path was unreachable and its only effect was to keep a timer
+        // alive for every request.
         let responseSent = false;
-        const timeoutMs = this.config.requestTimeoutMs ?? 20_000;
-
-        const timeoutId = setTimeout(() => {
-            if (!responseSent) {
-                responseSent = true;
-                this.addLog('Error: HTTP Request timeout');
-                try {
-                    response.writeHead(504, 'Gateway Timeout', { 'Content-Type': 'application/json' });
-                    response.write(JSON.stringify({ result: { error: true, message: 'Request timeout' } }));
-                    response.end();
-                } catch {
-                    // Response may already be partially sent
-                }
-            }
-        }, timeoutMs);
+        const timeoutMs = this.config.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
 
         try {
             const rpcRequest: IRpcRequest = JSON.parse(body);
@@ -171,17 +232,27 @@ export class RpcServer {
                 console.log(`[DEBUG] >>> ${method} request params:`, JSON.stringify(rpcRequest.params, null, 2));
             }
 
-            // Race the handler against a 15s timeout
-            const result = await Promise.race([
-                this.router.dispatch(method, rpcRequest.params),
-                new Promise<never>((_, reject) => {
-                    setTimeout(() => reject(new Error('Websocket connection Timeout')), 15_000);
-                }),
-            ]);
+            // Race the handler against the request timeout. The loser's timer
+            // is cleared in the finally below: it used to be left running, so
+            // every slow request leaked a pending timer for its full duration.
+            let raceTimer: ReturnType<typeof setTimeout> | undefined;
+            let result: unknown;
+            try {
+                result = await Promise.race([
+                    this.router.dispatch(method, rpcRequest.params),
+                    new Promise<never>((_resolve, reject) => {
+                        raceTimer = setTimeout(
+                            () => reject(new Error(`Handler timeout after ${timeoutMs} ms`)),
+                            timeoutMs,
+                        );
+                    }),
+                ]);
+            } finally {
+                if (raceTimer) clearTimeout(raceTimer);
+            }
 
             if (!responseSent) {
                 responseSent = true;
-                clearTimeout(timeoutId);
                 const rpcResponse = result as IRpcResponse;
 
                 // In debug mode, log the full response data
@@ -220,7 +291,6 @@ export class RpcServer {
         } catch (err: unknown) {
             if (!responseSent) {
                 responseSent = true;
-                clearTimeout(timeoutId);
                 const message = err instanceof Error ? err.message : 'Unknown error';
                 console.error(`RPC request failed: ${message}`);
                 this.addLog(`Error: ${message}`);
