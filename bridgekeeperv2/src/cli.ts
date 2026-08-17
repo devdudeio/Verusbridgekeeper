@@ -100,8 +100,8 @@ program
             process.exit(result instanceof Error ? 1 : 0);
         };
 
-        process.on('SIGINT', shutdown);
-        process.on('SIGTERM', shutdown);
+        process.on('SIGINT', () => void shutdown());
+        process.on('SIGTERM', () => void shutdown());
 
         // Keep the process alive
         process.stdin.resume();

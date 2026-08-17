@@ -62,7 +62,7 @@ export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
 }> {
     const abi = await import('../../abi/VerusDelegator.json');
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
-    await provider.ready;
+    await waitUntilReady(provider);
     const delegator = new ethers.Contract(
         ctx.delegatorAddress,
         abi.default ?? abi,
@@ -70,6 +70,34 @@ export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
     ) as IDelegatorContract;
     return { provider, delegator };
 }
+
+/**
+ * Wait until a freshly built provider can answer a call.
+ *
+ * The tools used `await provider.ready`, which in ethers v6 is a boolean
+ * getter, not a promise — the await resolved immediately and a tool pointed
+ * at a dead endpoint proceeded to its first contract call before failing.
+ * Same defect, and same fix, as EthereumProvider.waitUntilReady.
+ */
+async function waitUntilReady(provider: ethers.WebSocketProvider): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            provider.getBlockNumber(),
+            new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(
+                    () => reject(new Error('Timed out connecting to the Ethereum node')),
+                    READY_TIMEOUT_MS,
+                );
+            }),
+        ]);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
+/** How long a tool waits for the node before giving up. */
+const READY_TIMEOUT_MS = 15_000;
 
 /**
  * Helper: create an ethers.js WebSocket provider + wallet + delegator contract
@@ -87,7 +115,7 @@ export async function createToolProvider(ctx: IToolContext): Promise<{
     }
     const abi = await import('../../abi/VerusDelegator.json');
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
-    await provider.ready;
+    await waitUntilReady(provider);
     const wallet = new ethers.Wallet(ctx.privateKey, provider);
     const delegator = new ethers.Contract(
         ctx.delegatorAddress,

@@ -375,7 +375,7 @@ export class EthereumProvider {
             if (!this.pongReceived) {
                 // Missed pong — connection is stale
                 log.warn('heartbeat timeout, no pong received; forcing reconnect');
-                this.handleStaleConnection();
+                void this.handleStaleConnection();
                 return;
             }
 
@@ -431,7 +431,7 @@ export class EthereumProvider {
 
             (ws as RawWebSocket).on('close', () => {
                 if (!this.reconnecting && this.options.autoReconnect) {
-                    this.attemptReconnect();
+                    void this.attemptReconnect();
                 }
             });
         } else {
@@ -440,7 +440,7 @@ export class EthereumProvider {
             ws.onerror = (...args: unknown[]) => {
                 if (prevOnError) prevOnError.call(ws, ...args);
                 if (!this.reconnecting && this.options.autoReconnect) {
-                    this.attemptReconnect();
+                    void this.attemptReconnect();
                 }
             };
         }
