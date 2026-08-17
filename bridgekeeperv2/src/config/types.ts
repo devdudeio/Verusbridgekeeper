@@ -2,7 +2,6 @@
  * Configuration type definitions.
  */
 
-
 /** Parsed veth.conf file contents */
 export interface IConfFile {
     rpcuser: string;

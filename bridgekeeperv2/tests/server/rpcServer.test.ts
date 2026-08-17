@@ -72,7 +72,12 @@ describe('RpcServer error envelope', () => {
         const router = new RpcRouter();
         router.register(
             { method: 'ok', handle: async () => ({ value: 42 }) },
-            { method: 'throws', handle: async () => { throw new Error('boom'); } },
+            {
+                method: 'throws',
+                handle: async () => {
+                    throw new Error('boom');
+                },
+            },
             {
                 method: 'inband',
                 handle: async () => ({ error: true, message: 'Notarization reverted' }),
@@ -196,9 +201,10 @@ describe('RpcServer queue and timeout', () => {
         router.register(
             {
                 method: 'slow',
-                handle: () => new Promise((resolve) => {
-                    release = () => resolve({ done: true });
-                }),
+                handle: () =>
+                    new Promise((resolve) => {
+                        release = () => resolve({ done: true });
+                    }),
             },
             { method: 'ok', handle: async () => ({ value: 1 }) },
         );

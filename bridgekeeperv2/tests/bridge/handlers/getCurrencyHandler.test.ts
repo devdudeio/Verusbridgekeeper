@@ -24,8 +24,9 @@ describe('GetCurrencyHandler caching', () => {
         await handler.handle([VETH]).catch(() => undefined);
         await handler.handle([BRIDGE]).catch(() => undefined);
 
-        const keys = (deps.cache.api.get as unknown as { mock: { calls: string[][] } }).mock.calls
-            .map((c) => c[0]);
+        const keys = (
+            deps.cache.api.get as unknown as { mock: { calls: string[][] } }
+        ).mock.calls.map((c) => c[0]);
 
         expect(keys).toContain(`getCurrency:${VETH}`);
         expect(keys).toContain(`getCurrency:${BRIDGE}`);
@@ -36,8 +37,11 @@ describe('GetCurrencyHandler caching', () => {
     it('returns a cached entry only for the same currency', async () => {
         const deps = createMockDeps();
         const cached = { currencyid: VETH, name: 'vETH' };
-        (deps.cache.api.get as unknown as { mockImplementation: (f: (k: string) => unknown) => void })
-            .mockImplementation((key: string) => (key === `getCurrency:${VETH}` ? cached : null));
+        (
+            deps.cache.api.get as unknown as {
+                mockImplementation: (f: (k: string) => unknown) => void;
+            }
+        ).mockImplementation((key: string) => (key === `getCurrency:${VETH}` ? cached : null));
 
         const handler = new GetCurrencyHandler(deps);
         await expect(handler.handle([VETH])).resolves.toBe(cached);

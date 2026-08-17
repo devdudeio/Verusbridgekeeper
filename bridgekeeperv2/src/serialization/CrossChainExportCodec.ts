@@ -80,32 +80,17 @@ export function createCrossChainExport(
     const totalFeesMap = new Map<string, bigint>();
 
     for (const transfer of transfers) {
-        const currencyAddr = ethAddressToVAddress(
-            transfer.currencyvalue.currency,
-            I_ADDR_VERSION,
-        );
-        const feeAddr = ethAddressToVAddress(
-            transfer.feecurrencyid,
-            I_ADDR_VERSION,
-        );
+        const currencyAddr = ethAddressToVAddress(transfer.currencyvalue.currency, I_ADDR_VERSION);
+        const feeAddr = ethAddressToVAddress(transfer.feecurrencyid, I_ADDR_VERSION);
         const amount = BigInt(transfer.currencyvalue.amount);
         const fees = BigInt(transfer.fees);
 
         // Add currency amount + fees to totalAmounts
-        totalAmountsMap.set(
-            currencyAddr,
-            (totalAmountsMap.get(currencyAddr) ?? 0n) + amount,
-        );
-        totalAmountsMap.set(
-            feeAddr,
-            (totalAmountsMap.get(feeAddr) ?? 0n) + fees,
-        );
+        totalAmountsMap.set(currencyAddr, (totalAmountsMap.get(currencyAddr) ?? 0n) + amount);
+        totalAmountsMap.set(feeAddr, (totalAmountsMap.get(feeAddr) ?? 0n) + fees);
 
         // Add fees to totalFees
-        totalFeesMap.set(
-            feeAddr,
-            (totalFeesMap.get(feeAddr) ?? 0n) + fees,
-        );
+        totalFeesMap.set(feeAddr, (totalFeesMap.get(feeAddr) ?? 0n) + fees);
     }
 
     const totalamounts = Array.from(totalAmountsMap.entries()).map(([currency, amount]) => ({
@@ -119,10 +104,7 @@ export function createCrossChainExport(
     }));
 
     // Determine the destination currency based on bridge state
-    const ethSystemId = ethAddressToVAddress(
-        chainConfig.vethIdHex,
-        I_ADDR_VERSION,
-    );
+    const ethSystemId = ethAddressToVAddress(chainConfig.vethIdHex, I_ADDR_VERSION);
 
     return {
         version: 1,
@@ -401,10 +383,7 @@ export function serializeReserveTransfers(transfers: IContractTransfer[]): Buffe
 export function createOutboundTransfers(transfers: IContractTransfer[]): IOutboundTransfer[] {
     return transfers.map((transfer) => {
         const flags = Number(transfer.flags);
-        const currencyAddr = ethAddressToVAddress(
-            transfer.currencyvalue.currency,
-            I_ADDR_VERSION,
-        );
+        const currencyAddr = ethAddressToVAddress(transfer.currencyvalue.currency, I_ADDR_VERSION);
 
         const outTransfer: IOutboundTransfer = {
             version: 1,
@@ -420,10 +399,7 @@ export function createOutboundTransfers(transfers: IContractTransfer[]): IOutbou
 
         // Cross-system: add exportto
         if ((flags & CROSS_SYSTEM) === CROSS_SYSTEM) {
-            outTransfer.exportto = ethAddressToVAddress(
-                transfer.destsystemid,
-                I_ADDR_VERSION,
-            );
+            outTransfer.exportto = ethAddressToVAddress(transfer.destsystemid, I_ADDR_VERSION);
         }
 
         // Reserve-to-reserve: use secondreserveid as destination, destcurrencyid as via
@@ -432,10 +408,7 @@ export function createOutboundTransfers(transfers: IContractTransfer[]): IOutbou
                 transfer.secondreserveid,
                 I_ADDR_VERSION,
             );
-            outTransfer.via = ethAddressToVAddress(
-                transfer.destcurrencyid,
-                I_ADDR_VERSION,
-            );
+            outTransfer.via = ethAddressToVAddress(transfer.destcurrencyid, I_ADDR_VERSION);
         } else {
             outTransfer.destinationcurrencyid = ethAddressToVAddress(
                 transfer.destcurrencyid,
@@ -546,7 +519,10 @@ export function serializeCurrencyValueMapArray(
 }
 
 /** Serialize a single {currency, amount} as currency(20) + amount(uint64 LE) */
-export function serializeSingleCurrencyValueMap(item: { currency: string; amount: number }): Buffer {
+export function serializeSingleCurrencyValueMap(item: {
+    currency: string;
+    amount: number;
+}): Buffer {
     const currencyBuf = currencyHash(item.currency);
 
     const amountBuf = Buffer.alloc(8);

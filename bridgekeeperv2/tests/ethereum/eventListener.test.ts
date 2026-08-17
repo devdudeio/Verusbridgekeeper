@@ -77,9 +77,11 @@ describe('EventListener', () => {
         // overwrites the stored reference, so stop() can never remove the
         // first one and every block dispatches twice.
         const h = makeHarness();
-        h.on.mockImplementationOnce(async () => {}).mockImplementationOnce(async () => {
-            throw new Error('subscription refused');
-        });
+        h.on
+            .mockImplementationOnce(async () => {})
+            .mockImplementationOnce(async () => {
+                throw new Error('subscription refused');
+            });
 
         await expect(h.listener.start()).rejects.toThrow(/subscription refused/);
 

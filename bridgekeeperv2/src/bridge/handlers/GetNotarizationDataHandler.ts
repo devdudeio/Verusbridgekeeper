@@ -12,10 +12,7 @@
 import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
-import {
-    VERSION_NOTARIZATIONDATA_CURRENT,
-    LIF,
-} from '../../config/constants';
+import { VERSION_NOTARIZATIONDATA_CURRENT, LIF } from '../../config/constants';
 
 /** Reverse bytes of a hex string (pair-wise) */
 function reverseBytes(hex: string): string {
@@ -88,9 +85,17 @@ export class GetNotarizationDataHandler implements IRpcHandler<unknown[], unknow
 
                         if ((j === 0 && i === 0) || i > 0) {
                             notarizations[calcIndex] = {
-                                txid: '0x' + reverseBytes(notarization.substring(txidPos, txidPos + LIF.BYTES32SIZE)),
+                                txid:
+                                    '0x' +
+                                    reverseBytes(
+                                        notarization.substring(txidPos, txidPos + LIF.BYTES32SIZE),
+                                    ),
                                 n: parseInt(notarization.slice(nPos, nPos + 8), LIF.HEX),
-                                hash: '0x' + reverseBytes(notarization.substring(hashPos, hashPos + LIF.BYTES32SIZE)),
+                                hash:
+                                    '0x' +
+                                    reverseBytes(
+                                        notarization.substring(hashPos, hashPos + LIF.BYTES32SIZE),
+                                    ),
                             };
                             forksData.push(calcIndex);
                             calcIndex++;

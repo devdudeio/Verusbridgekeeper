@@ -51,9 +51,7 @@ export function callArg<T = unknown>(
 ): T {
     const call = mock.mock.calls[callIndex];
     if (!call) {
-        throw new Error(
-            `Expected at least ${callIndex + 1} calls, got ${mock.mock.calls.length}`,
-        );
+        throw new Error(`Expected at least ${callIndex + 1} calls, got ${mock.mock.calls.length}`);
     }
     const arg = call[argIndex];
     if (arg === undefined) {

@@ -9,7 +9,13 @@
  */
 
 import { ethers } from 'ethers';
-import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider } from '../types';
+import {
+    ICliTool,
+    IToolContext,
+    ToolCategory,
+    createReadOnlyProvider,
+    createToolProvider,
+} from '../types';
 import { ContractType } from '../../config/constants';
 import { uint64ToVerusFloat } from '../../serialization/primitives';
 import type { IDelegatorContract } from '../../ethereum/delegator';
@@ -18,12 +24,10 @@ import { POT_ABI, IPotContract } from '../potContract';
 /* ----- VDXF keys ----- */
 const VDXF_SYSTEM_DAI_HOLDINGS =
     '0x000000000000000000000000334711b41Cf095C9D44d1a209f34bf3559eA7640';
-const VDXFID_DAI_DSR_SUPPLY =
-    '0x00000000000000000000000084206E821f7bB4c6F390299c1367600F608c28C8';
+const VDXFID_DAI_DSR_SUPPLY = '0x00000000000000000000000084206E821f7bB4c6F390299c1367600F608c28C8';
 const VDXF_SYSTEM_NOTARIZATION_NOTARYFEEPOOL =
     '0x00000000000000000000000039aDf7BA6E5c91eeef476Bb4aC9417549ba0d51a';
-const EMPTY_LOCATION =
-    '0x0100000000000000000000000000000000000000000000000000000000000000';
+const EMPTY_LOCATION = '0x0100000000000000000000000000000000000000000000000000000000000000';
 
 /** MakerDAO DSR Pot (mainnet) */
 const DSR_POT_ADDRESS = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7';
@@ -59,10 +63,16 @@ export class DiagnosticsTool implements ICliTool {
                 name: 'action',
                 message: 'Select diagnostic:',
                 choices: [
-                    { name: 'Wallet Balance       — ETH balance of the bridge wallet', value: 'balance' },
+                    {
+                        name: 'Wallet Balance       — ETH balance of the bridge wallet',
+                        value: 'balance',
+                    },
                     { name: 'Notary Fee Pool      — Claimable notary pool fees', value: 'fees' },
                     { name: 'DAI / DSR Health     — Full DAI health check', value: 'dai' },
-                    { name: 'List Sub-Contracts   — Current sub-contract addresses', value: 'contracts' },
+                    {
+                        name: 'List Sub-Contracts   — Current sub-contract addresses',
+                        value: 'contracts',
+                    },
                     { name: 'Convert Address      — Base58 → hex conversion', value: 'convert' },
                 ],
             },
@@ -76,7 +86,11 @@ export class DiagnosticsTool implements ICliTool {
         // Wallet balance requires a private key to derive the wallet address
         if (action === 'balance') {
             if (!ctx.privateKey) {
-                console.log(chalk.yellow('⚠ Wallet balance requires a private key in veth.conf to derive the wallet address.'));
+                console.log(
+                    chalk.yellow(
+                        '⚠ Wallet balance requires a private key in veth.conf to derive the wallet address.',
+                    ),
+                );
                 return;
             }
             const { provider, wallet } = await createToolProvider(ctx);

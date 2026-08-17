@@ -21,8 +21,7 @@ export type NotarizationHandler = (event: INotarizationEvent) => void | Promise<
  * TODO: derive from the ABI rather than hardcoding, once the event is named
  * in abi/VerusDelegator.json.
  */
-const NEW_NOTARIZATION_TOPIC =
-    '0x680ce19d19cb7479bae869cebd27efcca33f6f22a43fd4d52d6c62a64890b7fd';
+const NEW_NOTARIZATION_TOPIC = '0x680ce19d19cb7479bae869cebd27efcca33f6f22a43fd4d52d6c62a64890b7fd';
 
 export class EventListener {
     private provider: EthereumProvider;
@@ -135,7 +134,9 @@ export class EventListener {
             try {
                 await handler(blockNumber);
             } catch (err) {
-                logger.error('block handler failed', { message: err instanceof Error ? err.message : String(err) });
+                logger.error('block handler failed', {
+                    message: err instanceof Error ? err.message : String(err),
+                });
             }
         }
     }
@@ -159,9 +160,10 @@ export class EventListener {
             try {
                 await handler(event);
             } catch (err) {
-                logger.error('notarization handler failed', { message: err instanceof Error ? err.message : String(err) });
+                logger.error('notarization handler failed', {
+                    message: err instanceof Error ? err.message : String(err),
+                });
             }
         }
     }
 }
-

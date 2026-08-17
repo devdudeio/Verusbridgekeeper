@@ -10,7 +10,6 @@ import type {
     IConfigPort,
 } from './ports';
 
-
 /** Result from getinfo handler */
 export interface IGetInfoResult {
     version: string;

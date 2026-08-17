@@ -63,10 +63,7 @@ export class GetLastImportFromHandler implements IRpcHandler<unknown[], unknown>
             // is asking about.
             let lastImportTxid = SUBMIT_IMPORTS_LAST_TXID;
             const delegatorAddress = await delegator.getAddress();
-            if (
-                delegatorAddress.toLowerCase() ===
-                DELEGATOR_WITH_DYNAMIC_LAST_TXID.toLowerCase()
-            ) {
+            if (delegatorAddress.toLowerCase() === DELEGATOR_WITH_DYNAMIC_LAST_TXID.toLowerCase()) {
                 lastImportTxid = await delegator.lastTxIdImport();
             }
 
@@ -98,9 +95,8 @@ export class GetLastImportFromHandler implements IRpcHandler<unknown[], unknown>
                 const nPos = lengthMod === 0 ? LIF.NPOS : LIF.NPOS_VRSCTEST;
                 const txidPos = LIF.TXIDPOS;
 
-                const txid = '0x' + reverseBytes(
-                    forksData.substring(txidPos, txidPos + LIF.BYTES32SIZE),
-                );
+                const txid =
+                    '0x' + reverseBytes(forksData.substring(txidPos, txidPos + LIF.BYTES32SIZE));
                 const n = parseInt(forksData.substring(nPos, nPos + 8), LIF.HEX);
 
                 lastconfirmedutxo = {

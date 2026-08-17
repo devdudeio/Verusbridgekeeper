@@ -81,9 +81,7 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
         }),
         getWallet: vi
             .fn()
-            .mockReturnValue(
-                asWallet({ address: '0x1234567890abcdef1234567890abcdef12345678' }),
-            ),
+            .mockReturnValue(asWallet({ address: '0x1234567890abcdef1234567890abcdef12345678' })),
     };
 
     const contracts: IContractsPort = {

@@ -36,10 +36,7 @@ process.on('uncaughtException', (err: Error) => {
 
 const program = new Command();
 
-program
-    .name('bridgekeeper')
-    .description('Verus-Ethereum Bridge Keeper v2')
-    .version('2.0.0');
+program.name('bridgekeeper').description('Verus-Ethereum Bridge Keeper v2').version('2.0.0');
 
 program
     .command('start')

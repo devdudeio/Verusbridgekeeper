@@ -9,7 +9,14 @@
 
 import { ethers } from 'ethers';
 import { randomBytes } from 'crypto';
-import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import {
+    ICliTool,
+    IToolContext,
+    ToolCategory,
+    createReadOnlyProvider,
+    createToolProvider,
+    NO_KEY_MESSAGE,
+} from '../types';
 import { ContractType } from '../../config/constants';
 import type { IDelegatorContract } from '../../ethereum/delegator';
 
@@ -32,7 +39,10 @@ export class UpgradeTool implements ICliTool {
         '',
         'Contract types:',
         ...Object.entries(ContractType)
-            .filter(([, v]) => typeof v === 'number' && (v as number) < (ContractType.LastIndex as number))
+            .filter(
+                ([, v]) =>
+                    typeof v === 'number' && (v as number) < (ContractType.LastIndex as number),
+            )
             .map(([name, idx]) => `  ${idx} = ${name}`),
     ].join('\n');
 
@@ -46,7 +56,10 @@ export class UpgradeTool implements ICliTool {
                 name: 'action',
                 message: 'Select upgrade action:',
                 choices: [
-                    { name: 'Get Contract Hash — compute hash for a proposed upgrade', value: 'hash' },
+                    {
+                        name: 'Get Contract Hash — compute hash for a proposed upgrade',
+                        value: 'hash',
+                    },
                     { name: 'Upgrade Contracts — submit upgrade with salt', value: 'upgrade' },
                     { name: 'Count Votes       — tally rolling upgrade votes', value: 'votes' },
                 ],
@@ -212,23 +225,27 @@ export class UpgradeTool implements ICliTool {
         const typeName = ContractType[contractType] ?? `Unknown(${contractType})`;
 
         console.log('');
-        console.log(`New contract: ${chalk.cyan(answers.contractAddress)} — Type: ${chalk.yellow(typeName)}`);
+        console.log(
+            `New contract: ${chalk.cyan(answers.contractAddress)} — Type: ${chalk.yellow(typeName)}`,
+        );
         console.log(`Salt: ${chalk.dim(salt)}`);
 
         // Encode the upgrade tuple
         const coder = ethers.AbiCoder.defaultAbiCoder();
         const upgradeTuple = coder.encode(
             ['tuple(uint8,bytes32,bytes32,address[],uint8,bytes32,address,uint32)'],
-            [[
-                0,                              // _vs placeholder
-                ethers.ZeroHash,                // _rs placeholder
-                ethers.ZeroHash,                // _ss placeholder
-                contracts,                      // contracts array
-                TYPE_CONTRACT,                  // upgrade type
-                salt,                           // salt
-                ethers.ZeroAddress,             // notarizerID placeholder
-                0,                              // unused
-            ]],
+            [
+                [
+                    0, // _vs placeholder
+                    ethers.ZeroHash, // _rs placeholder
+                    ethers.ZeroHash, // _ss placeholder
+                    contracts, // contracts array
+                    TYPE_CONTRACT, // upgrade type
+                    salt, // salt
+                    ethers.ZeroAddress, // notarizerID placeholder
+                    0, // unused
+                ],
+            ],
         );
 
         const { confirm } = await inquirer.prompt([

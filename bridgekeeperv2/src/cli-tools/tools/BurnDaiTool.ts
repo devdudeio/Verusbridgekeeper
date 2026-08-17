@@ -10,16 +10,21 @@
  */
 
 import { ethers } from 'ethers';
-import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import {
+    ICliTool,
+    IToolContext,
+    ToolCategory,
+    createReadOnlyProvider,
+    createToolProvider,
+    NO_KEY_MESSAGE,
+} from '../types';
 import { POT_ABI, IPotContract } from '../potContract';
 
 /** VDXF keys for DAI holdings tracking */
 const VDXF_SYSTEM_DAI_HOLDINGS =
     '0x000000000000000000000000334711b41Cf095C9D44d1a209f34bf3559eA7640';
-const VDXFID_DAI_DSR_SUPPLY =
-    '0x00000000000000000000000084206E821f7bB4c6F390299c1367600F608c28C8';
-const VDXFID_TIMESTAMP =
-    '0x0000000000000000000000007d6505549c434ef651d799ede5f0d3f698464fcf';
+const VDXFID_DAI_DSR_SUPPLY = '0x00000000000000000000000084206E821f7bB4c6F390299c1367600F608c28C8';
+const VDXFID_TIMESTAMP = '0x0000000000000000000000007d6505549c434ef651d799ede5f0d3f698464fcf';
 
 /** MakerDAO DSR Pot contract (mainnet) */
 const DSR_POT_CONTRACT = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7';
@@ -59,7 +64,13 @@ export class BurnDaiTool implements ICliTool {
             const [daiHoldings, dsrSupply, chi] = await Promise.all([
                 delegator.claimableFees(VDXF_SYSTEM_DAI_HOLDINGS) as Promise<bigint>,
                 delegator.claimableFees(VDXFID_DAI_DSR_SUPPLY) as Promise<bigint>,
-                (new ethers.Contract(DSR_POT_CONTRACT, POT_ABI, provider) as unknown as IPotContract).chi(),
+                (
+                    new ethers.Contract(
+                        DSR_POT_CONTRACT,
+                        POT_ABI,
+                        provider,
+                    ) as unknown as IPotContract
+                ).chi(),
             ]);
 
             // 2. Compute fees: (dsrSupply * chi / RAY) - daiHoldings
@@ -69,18 +80,22 @@ export class BurnDaiTool implements ICliTool {
 
             console.log(`\n  DAI Holdings:    ${chalk.cyan(ethers.formatEther(daiHoldings))} DAI`);
             console.log(`  DSR Supply:      ${chalk.cyan(ethers.formatEther(dsrSupply))}`);
-            console.log(`  DAI + Interest:  ${chalk.cyan(ethers.formatEther(daiPlusInterest))} DAI`);
+            console.log(
+                `  DAI + Interest:  ${chalk.cyan(ethers.formatEther(daiPlusInterest))} DAI`,
+            );
             console.log(`  Accrued Fees:    ${chalk.green(feesEther)} DAI`);
 
             // 3. Check 24h cooldown (read-only)
-            const lastBurnTs = await delegator.claimableFees(VDXFID_TIMESTAMP) as bigint;
+            const lastBurnTs = (await delegator.claimableFees(VDXFID_TIMESTAMP)) as bigint;
             if (lastBurnTs > 0n) {
                 const lastDate = new Date(Number(lastBurnTs) * 1000).toUTCString();
                 console.log(`  Last Burn:       ${chalk.dim(lastDate)}`);
 
                 const twentyFourHoursAgo = BigInt(Math.floor(Date.now() / 1000)) - 86400n;
                 if (lastBurnTs > twentyFourHoursAgo) {
-                    console.log(chalk.yellow('  Cooldown active — burn allowed once per 24 hours.'));
+                    console.log(
+                        chalk.yellow('  Cooldown active — burn allowed once per 24 hours.'),
+                    );
                 }
             }
 
@@ -106,7 +121,13 @@ export class BurnDaiTool implements ICliTool {
             const [daiHoldings2, dsrSupply2, chi2] = await Promise.all([
                 txDelegator.claimableFees(VDXF_SYSTEM_DAI_HOLDINGS) as Promise<bigint>,
                 txDelegator.claimableFees(VDXFID_DAI_DSR_SUPPLY) as Promise<bigint>,
-                (new ethers.Contract(DSR_POT_CONTRACT, POT_ABI, txProvider) as unknown as IPotContract).chi(),
+                (
+                    new ethers.Contract(
+                        DSR_POT_CONTRACT,
+                        POT_ABI,
+                        txProvider,
+                    ) as unknown as IPotContract
+                ).chi(),
             ]);
 
             const totalFees2 = (dsrSupply2 * chi2) / RAY - daiHoldings2;
@@ -119,7 +140,7 @@ export class BurnDaiTool implements ICliTool {
             }
 
             // Check cooldown
-            const lastBurnTs2 = await txDelegator.claimableFees(VDXFID_TIMESTAMP) as bigint;
+            const lastBurnTs2 = (await txDelegator.claimableFees(VDXFID_TIMESTAMP)) as bigint;
             const twentyFourHoursAgo2 = BigInt(Math.floor(Date.now() / 1000)) - 86400n;
             if (lastBurnTs2 > twentyFourHoursAgo2) {
                 const lastDate = new Date(Number(lastBurnTs2) * 1000).toUTCString();
@@ -132,7 +153,9 @@ export class BurnDaiTool implements ICliTool {
             try {
                 gasEstimate = await txDelegator.burnFees.estimateGas('0x00');
             } catch {
-                console.log(chalk.red('Gas estimation failed — probably too soon after the last burn.'));
+                console.log(
+                    chalk.red('Gas estimation failed — probably too soon after the last burn.'),
+                );
                 return;
             }
 
@@ -142,16 +165,20 @@ export class BurnDaiTool implements ICliTool {
 
             console.log(
                 `\nGas cost: ${chalk.yellow(ethers.formatEther(gasCost))} ETH ` +
-                `(gas price: ${ethers.formatUnits(gasPrice, 'gwei')} gwei)`,
+                    `(gas price: ${ethers.formatUnits(gasPrice, 'gwei')} gwei)`,
             );
 
             // Try to fetch ETH price for USD estimate
             try {
                 const res = await fetch(COINGECKO_ETH_URL);
-                const data = (await res.json()) as { market_data: { current_price: { usd: number } } };
+                const data = (await res.json()) as {
+                    market_data: { current_price: { usd: number } };
+                };
                 const ethPrice = data.market_data.current_price.usd;
                 const gasCostEth = parseFloat(ethers.formatEther(gasCost));
-                console.log(`Approx gas cost: ~$${chalk.yellow((ethPrice * gasCostEth).toFixed(2))}`);
+                console.log(
+                    `Approx gas cost: ~$${chalk.yellow((ethPrice * gasCostEth).toFixed(2))}`,
+                );
             } catch {
                 // Price fetch is optional
             }

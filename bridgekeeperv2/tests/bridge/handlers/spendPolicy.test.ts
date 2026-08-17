@@ -87,9 +87,11 @@ describe('spend policy', () => {
         // original. Without this guard a daemon retry becomes a second live
         // transaction that mines and reverts.
         const deps = createMockDeps();
-        (deps.provider.hasPendingTransactionTo as unknown as {
-            mockResolvedValue: (v: boolean) => void;
-        }).mockResolvedValue(true);
+        (
+            deps.provider.hasPendingTransactionTo as unknown as {
+                mockResolvedValue: (v: boolean) => void;
+            }
+        ).mockResolvedValue(true);
 
         const result = await new SubmitImportsHandler(deps).handle(IMPORT_PARAMS);
 
@@ -100,9 +102,11 @@ describe('spend policy', () => {
 
     it('skips submitting a notarization while one is already in the mempool', async () => {
         const deps = createMockDeps();
-        (deps.provider.hasPendingTransactionTo as unknown as {
-            mockResolvedValue: (v: boolean) => void;
-        }).mockResolvedValue(true);
+        (
+            deps.provider.hasPendingTransactionTo as unknown as {
+                mockResolvedValue: (v: boolean) => void;
+            }
+        ).mockResolvedValue(true);
 
         const params = [
             { version: 1, proposer: { type: 4, address: 'iKjrTCwoPFRk44fAi2nYNbPG16ZUQjv1NB' } },

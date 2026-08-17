@@ -66,22 +66,22 @@ export class GetCurrencyHandler implements IRpcHandler<unknown[], IGetCurrencyRe
             const abiCoder = ethers.AbiCoder.defaultAbiCoder();
             const decoded = abiCoder.decode(
                 [
-                    'uint256',    // 0  version
-                    'string',     // 1  name
-                    'address',    // 2  currencyid
-                    'address',    // 3  parent
-                    'address',    // 4  systemid
-                    'uint8',      // 5  notarizationprotocol
-                    'uint8',      // 6  proofprotocol
+                    'uint256', // 0  version
+                    'string', // 1  name
+                    'address', // 2  currencyid
+                    'address', // 3  parent
+                    'address', // 4  systemid
+                    'uint8', // 5  notarizationprotocol
+                    'uint8', // 6  proofprotocol
                     'tuple(uint8,bytes)', // 7  nativecurrencyid
-                    'address',    // 8  launchsystemid
-                    'uint256',    // 9  startblock
-                    'uint256',    // 10 endblock
-                    'uint256',    // 11 initialsupply
-                    'uint256',    // 12 prelaunchcarveout
-                    'address',    // 13 gatewayid
-                    'address[]',  // 14 notaries
-                    'uint256',    // 15 minnotariesconfirm
+                    'address', // 8  launchsystemid
+                    'uint256', // 9  startblock
+                    'uint256', // 10 endblock
+                    'uint256', // 11 initialsupply
+                    'uint256', // 12 prelaunchcarveout
+                    'address', // 13 gatewayid
+                    'address[]', // 14 notaries
+                    'uint256', // 15 minnotariesconfirm
                 ],
                 '0x' + info.slice(66),
             );

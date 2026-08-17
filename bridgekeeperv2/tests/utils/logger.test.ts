@@ -73,7 +73,10 @@ describe('redaction', () => {
 
 describe('logger', () => {
     it('emits one JSON line per record with level and timestamp', () => {
-        const line = at(captureLine((log) => log.info('hello', { n: 1 })), 0);
+        const line = at(
+            captureLine((log) => log.info('hello', { n: 1 })),
+            0,
+        );
         const parsed = JSON.parse(line);
         expect(parsed.level).toBe('info');
         expect(parsed.msg).toBe('hello');
@@ -111,7 +114,10 @@ describe('logger', () => {
     });
 
     it('stamps child fields on every record', () => {
-        const line = at(captureLine((log) => log.child({ reqId: 'r-1' }).info('handled')), 0);
+        const line = at(
+            captureLine((log) => log.child({ reqId: 'r-1' }).info('handled')),
+            0,
+        );
         expect(JSON.parse(line).reqId).toBe('r-1');
     });
 });

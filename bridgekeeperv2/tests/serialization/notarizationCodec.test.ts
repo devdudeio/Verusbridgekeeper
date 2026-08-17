@@ -67,12 +67,10 @@ const check2: Record<string, unknown> = {
         primarycurrencyout: 0.0,
         preconvertedout: 0.0,
     },
-    prevnotarizationtxid:
-        '7de670c91caca95fe2a3d0c6eeae27e4a2b49db73d04d881253b8433371e4037',
+    prevnotarizationtxid: '7de670c91caca95fe2a3d0c6eeae27e4a2b49db73d04d881253b8433371e4037',
     prevnotarizationout: 1,
     prevheight: 7808031,
-    hashprevcrossnotarization:
-        '0000000000000000000000000000000000000000000000000000000000000000',
+    hashprevcrossnotarization: '0000000000000000000000000000000000000000000000000000000000000000',
     currencystates: [
         {
             iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq: {
@@ -162,10 +160,8 @@ const check2: Record<string, unknown> = {
             type: 2,
             systemid: 'iCtawpxUiCc2sEupt7Z4u8SDAncGZpgSKm',
             height: 7808047,
-            stateroot:
-                '96be998ace7773889f648c1ea5a54429b443286f916517ff3977d22781af8107',
-            blockhash:
-                'b3b2b2a2604dbe42cb8cb7dcabd7483afec391c51be114b0bb8efff8b7b25a8e',
+            stateroot: '96be998ace7773889f648c1ea5a54429b443286f916517ff3977d22781af8107',
+            blockhash: 'b3b2b2a2604dbe42cb8cb7dcabd7483afec391c51be114b0bb8efff8b7b25a8e',
             power: '0000000000000000000000000000000000000000000000000000000000a4a470',
             gasprice: 0,
         },
@@ -174,10 +170,8 @@ const check2: Record<string, unknown> = {
             type: 1,
             systemid: 'iJhCezBExJHvtyH3fGhNnt2NhU4Ztkf2yq',
             height: 310,
-            stateroot:
-                '2fbd5be03b09b9095306ba5d01029e5fc748b590517af1417f897fa5400b65f1',
-            blockhash:
-                'fbf80ddc6ac20a2755393fa4be0d7218275afea0bcba944d75333353ab7ca99c',
+            stateroot: '2fbd5be03b09b9095306ba5d01029e5fc748b590517af1417f897fa5400b65f1',
+            blockhash: 'fbf80ddc6ac20a2755393fa4be0d7218275afea0bcba944d75333353ab7ca99c',
             power: '00000000000000000146fde3db3e8b63000000000000000000000001ce72bcf5',
         },
     ],

@@ -136,7 +136,11 @@ export class TransactionSender {
             const allocated = await this.allocateNonce();
 
             try {
-                const sent = await wallet.sendTransaction({ to, value: valueWei, nonce: allocated });
+                const sent = await wallet.sendTransaction({
+                    to,
+                    value: valueWei,
+                    nonce: allocated,
+                });
                 log.info('transaction sent', {
                     method: 'sendEth',
                     hash: sent.hash,

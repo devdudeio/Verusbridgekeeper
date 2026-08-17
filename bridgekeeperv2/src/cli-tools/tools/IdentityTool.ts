@@ -204,7 +204,11 @@ export class IdentityTool implements ICliTool {
         ]);
 
         // Sign via Verus daemon
-        const sigBase64 = await this.verusSign(ctx, answers.signingRAddr, serialized.toString('hex'));
+        const sigBase64 = await this.verusSign(
+            ctx,
+            answers.signingRAddr,
+            serialized.toString('hex'),
+        );
         if (!sigBase64) return;
 
         const sigBuffer = Buffer.from(sigBase64, 'base64');
@@ -216,7 +220,18 @@ export class IdentityTool implements ICliTool {
         const coder = ethers.AbiCoder.defaultAbiCoder();
         const recoverData = coder.encode(
             ['tuple(uint8,bytes32,bytes32,address[],uint8,bytes32,address,uint32)'],
-            [[v, r, s, [answers.newMainEth, answers.newRecoverEth], TYPE_RECOVER, addHexPrefix(salt.toString('hex')), notaryHex, 0]],
+            [
+                [
+                    v,
+                    r,
+                    s,
+                    [answers.newMainEth, answers.newRecoverEth],
+                    TYPE_RECOVER,
+                    addHexPrefix(salt.toString('hex')),
+                    notaryHex,
+                    0,
+                ],
+            ],
         );
 
         console.log('Submitting recover transaction — please wait...');
@@ -272,7 +287,11 @@ export class IdentityTool implements ICliTool {
             salt,
         ]);
 
-        const sigBase64 = await this.verusSign(ctx, answers.signingRAddr, serialized.toString('hex'));
+        const sigBase64 = await this.verusSign(
+            ctx,
+            answers.signingRAddr,
+            serialized.toString('hex'),
+        );
         if (!sigBase64) return;
 
         const sigBuffer = Buffer.from(sigBase64, 'base64');
@@ -340,7 +359,11 @@ export class IdentityTool implements ICliTool {
             salt,
         ]);
 
-        const sigBase64 = await this.verusSign(ctx, answers.signingRAddr, serialized.toString('hex'));
+        const sigBase64 = await this.verusSign(
+            ctx,
+            answers.signingRAddr,
+            serialized.toString('hex'),
+        );
         if (!sigBase64) return;
 
         const sigBuffer = Buffer.from(sigBase64, 'base64');
@@ -385,7 +408,12 @@ export class IdentityTool implements ICliTool {
         console.log(JSON.stringify(packet, null, 2));
 
         const { confirm } = await inquirer.prompt([
-            { type: 'confirm', name: 'confirm', message: 'Submit multisig revoke?', default: false },
+            {
+                type: 'confirm',
+                name: 'confirm',
+                message: 'Submit multisig revoke?',
+                default: false,
+            },
         ]);
 
         if (!confirm) {
@@ -431,7 +459,12 @@ export class IdentityTool implements ICliTool {
         console.log(JSON.stringify(packet, null, 2));
 
         const { confirm } = await inquirer.prompt([
-            { type: 'confirm', name: 'confirm', message: 'Submit multisig recover?', default: false },
+            {
+                type: 'confirm',
+                name: 'confirm',
+                message: 'Submit multisig recover?',
+                default: false,
+            },
         ]);
 
         if (!confirm) {

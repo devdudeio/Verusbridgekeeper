@@ -239,10 +239,7 @@ export class RpcServer {
     }
 
     /** Process a single RPC request with timeout protection */
-    private async processRequest(
-        response: http.ServerResponse,
-        body: string,
-    ): Promise<void> {
+    private async processRequest(response: http.ServerResponse, body: string): Promise<void> {
         // One timeout, not two. There used to be an outer 20 s timer as well
         // as a 15 s race inside; the race always won, so the outer timer's
         // 504 path was unreachable and its only effect was to keep a timer
@@ -323,7 +320,8 @@ export class RpcServer {
                 // top-level `error` key, which the router sets only when a
                 // handler throws, so a returned {error:true} slipped through
                 // as success and a failing bridge looked healthy.
-                const inner = rpcResponse.result as { error?: unknown; message?: unknown } | undefined;
+                const inner = rpcResponse.result as
+                    { error?: unknown; message?: unknown } | undefined;
                 if (inner && typeof inner === 'object' && inner.error) {
                     const message = typeof inner.message === 'string' ? inner.message : 'unknown';
                     log.error('rpc handler returned an error', { status: 402, message });

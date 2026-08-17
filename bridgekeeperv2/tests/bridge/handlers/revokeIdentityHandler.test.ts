@@ -28,7 +28,7 @@ describe('RevokeIdentityHandler', () => {
             throw new Error('No wallet configured');
         });
 
-        const result = await handler.handle() as Record<string, unknown>;
+        const result = (await handler.handle()) as Record<string, unknown>;
         expect(result).toHaveProperty('error', true);
         expect(result.message).toContain('No wallet');
     });

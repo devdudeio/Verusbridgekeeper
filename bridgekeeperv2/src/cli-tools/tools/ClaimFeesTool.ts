@@ -17,8 +17,7 @@ const VDXF_SYSTEM_NOTARIZATION_NOTARYFEEPOOL =
     '0x00000000000000000000000039aDf7BA6E5c91eeef476Bb4aC9417549ba0d51a';
 
 /** Empty location slot — additional fees stored here */
-const EMPTY_LOCATION =
-    '0x0100000000000000000000000000000000000000000000000000000000000000';
+const EMPTY_LOCATION = '0x0100000000000000000000000000000000000000000000000000000000000000';
 
 /**
  * Convert a wei-scale integer to a Verus 8-decimal-place float string.
@@ -75,7 +74,7 @@ export class ClaimFeesTool implements ICliTool {
 
             console.log(
                 `Gas cost: ${chalk.yellow(ethers.formatEther(gasCost))} ETH ` +
-                `(gas price: ${ethers.formatUnits(gasPrice, 'gwei')} gwei)`,
+                    `(gas price: ${ethers.formatUnits(gasPrice, 'gwei')} gwei)`,
             );
 
             // 3. Confirm

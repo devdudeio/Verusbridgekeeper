@@ -23,15 +23,11 @@ export class MenuRenderer {
 
         console.clear();
         console.log(
-            boxen(
-                chalk.bold('Verus Bridge Keeper Tools\n') +
-                    chalk.dim(`${this.ticker} network`),
-                {
-                    padding: 1,
-                    borderStyle: 'double',
-                    borderColor: 'blue',
-                },
-            ),
+            boxen(chalk.bold('Verus Bridge Keeper Tools\n') + chalk.dim(`${this.ticker} network`), {
+                padding: 1,
+                borderStyle: 'double',
+                borderColor: 'blue',
+            }),
         );
 
         // Group tools by category. Separators are interleaved with real choices,

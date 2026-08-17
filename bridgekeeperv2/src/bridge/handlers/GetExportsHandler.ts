@@ -123,11 +123,7 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
             const txid = reverseHex(removeHexPrefix(exportSet.exportHash));
 
             // Get ETH storage proof
-            const proof = await this.getStorageProof(
-                delegator,
-                startHeight,
-                heightend,
-            );
+            const proof = await this.getStorageProof(delegator, startHeight, heightend);
 
             // Serialize the ETH proof
             const serializedProof = serializeEthFullProof(proof);
@@ -206,7 +202,6 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
     // ── Currency Value Map Serialization ────────────────────────────────
 
     // ── Binary Encoding Utilities ───────────────────────────────────────
-
 }
 
 // ── Serialization functions ────────────────────────────────────────────
@@ -214,9 +209,4 @@ export class GetExportsHandler implements IRpcHandler<unknown[], IGetExportsResu
 // No logic changed: bodies are byte-identical, only indentation and the
 // method header differ.
 
-
-
-
-
 // ── Internal Types ──────────────────────────────────────────────────────
-

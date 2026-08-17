@@ -261,7 +261,11 @@ describe('TransactionSender', () => {
         vi.spyOn(console, 'log').mockImplementation(() => {});
 
         await expect(
-            sender.sendContractTransaction({ setLatestData: failing } as never, 'setLatestData', [1]),
+            sender.sendContractTransaction(
+                { setLatestData: failing } as never,
+                'setLatestData',
+                [1],
+            ),
         ).rejects.toThrow(/broadcast refused/);
 
         await sender.sendContractTransaction(makeContract(goodReceipt, sent), 'setLatestData', [2]);

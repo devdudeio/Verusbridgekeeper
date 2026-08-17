@@ -104,9 +104,8 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
             this.deps.cache.api.set('lastBestProofBlock', latestBlock, 20_000);
         }
 
-        const contractStartHeight = ticker === 'VRSCTEST'
-            ? TESTNET_ETH_CONTRACT_START_HEIGHT
-            : ETH_CONTRACT_START_HEIGHT;
+        const contractStartHeight =
+            ticker === 'VRSCTEST' ? TESTNET_ETH_CONTRACT_START_HEIGHT : ETH_CONTRACT_START_HEIGHT;
 
         let bestindex = -1;
         const validindexes: number[] = [];
@@ -145,10 +144,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
     }
 
     /** Build a proof root for a specific block height */
-    private async getProofRoot(
-        height: number,
-        ticker: string,
-    ): Promise<Record<string, unknown>> {
+    private async getProofRoot(height: number, ticker: string): Promise<Record<string, unknown>> {
         // Check block cache
         const cacheKey = `proofroot-${height}`;
         const cached = this.deps.cache.block.get<Record<string, unknown>>(cacheKey);
@@ -210,10 +206,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
     }
 
     /** Validate a proof root against actual block data */
-    private async checkProofRoot(
-        pr: IInputProofRoot,
-        ticker: string,
-    ): Promise<boolean> {
+    private async checkProofRoot(pr: IInputProofRoot, ticker: string): Promise<boolean> {
         const ethSystemId = CHAIN_CONFIG.VETH_CURRENCY_ID[ticker as 'VRSCTEST' | 'VRSC'];
 
         // Basic field validation
@@ -225,8 +218,10 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
             return false;
         }
 
-        const forkHeight1 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT : ETH_GAS_REDUCTION_HEIGHT;
-        const forkHeight3 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT3 : ETH_GAS_REDUCTION_HEIGHT3;
+        const forkHeight1 =
+            ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT : ETH_GAS_REDUCTION_HEIGHT;
+        const forkHeight3 =
+            ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT3 : ETH_GAS_REDUCTION_HEIGHT3;
 
         // Only two conditions, not three. See the gas-price check below.
         const check1 = pr.height < forkHeight1;
@@ -309,10 +304,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
             '000000000000000000000000000000000000000000000000003c656d23029ab0', // testnet sepolia
             '000000000000000000000000000000000000000000000c70d815d562d3cfa955', // mainnet
         ];
-        if (
-            knownPowers.includes(pr.power) ||
-            BigInt('0x' + (pr.power || '0')) === 0n
-        ) {
+        if (knownPowers.includes(pr.power) || BigInt('0x' + (pr.power || '0')) === 0n) {
             return true;
         }
 
@@ -324,17 +316,22 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
      * Matches the original ethInteractor.js `getProofRoot` logic exactly.
      */
     private computeGasPriceString(height: number, gasPriceInSats: bigint, ticker: string): string {
-        const fh1 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT : ETH_GAS_REDUCTION_HEIGHT;
-        const fh2 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT2 : ETH_GAS_REDUCTION_HEIGHT2;
-        const fh3 = ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT3 : ETH_GAS_REDUCTION_HEIGHT3;
+        const fh1 =
+            ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT : ETH_GAS_REDUCTION_HEIGHT;
+        const fh2 =
+            ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT2 : ETH_GAS_REDUCTION_HEIGHT2;
+        const fh3 =
+            ticker === 'VRSCTEST' ? TESTNET_ETH_GAS_REDUCTION_HEIGHT3 : ETH_GAS_REDUCTION_HEIGHT3;
 
         if (height < fh1) {
-            return gasPriceInSats < 1000000000n ? '10.00000000' : uint64ToVerusFloat(gasPriceInSats);
+            return gasPriceInSats < 1000000000n
+                ? '10.00000000'
+                : uint64ToVerusFloat(gasPriceInSats);
         } else if (height >= fh3) {
-            const adjusted = gasPriceInSats * 12n / 10n;
+            const adjusted = (gasPriceInSats * 12n) / 10n;
             return adjusted < 100000000n ? '1.00000000' : uint64ToVerusFloat(adjusted);
         } else if (height >= fh2) {
-            const adjusted = gasPriceInSats * 12n / 10n;
+            const adjusted = (gasPriceInSats * 12n) / 10n;
             return adjusted < 100000000n ? '1.00000000' : uint64ToVerusFloat(adjusted);
         } else {
             return gasPriceInSats < 500000000n ? '5.00000000' : uint64ToVerusFloat(gasPriceInSats);

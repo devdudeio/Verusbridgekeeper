@@ -131,9 +131,7 @@ export class EthereumProvider {
                 // message, so letting this propagate prints the private key —
                 // or something close enough to it to matter — into the log.
                 // Never include the original error (invariant I4).
-                throw new Error(
-                    'Invalid private key in configuration: expected 32 bytes of hex',
-                );
+                throw new Error('Invalid private key in configuration: expected 32 bytes of hex');
             }
         }
 
@@ -229,7 +227,10 @@ export class EthereumProvider {
             await Promise.race([
                 this.provider.getBlockNumber(),
                 new Promise<never>((_resolve, reject) => {
-                    timer = setTimeout(() => reject(new Error('health check timed out')), timeoutMs);
+                    timer = setTimeout(
+                        () => reject(new Error('health check timed out')),
+                        timeoutMs,
+                    );
                 }),
             ]);
             return true;
@@ -489,7 +490,9 @@ export class EthereumProvider {
                         try {
                             await cb();
                         } catch (err) {
-                            log.error('reconnect callback failed', { message: err instanceof Error ? err.message : String(err) });
+                            log.error('reconnect callback failed', {
+                                message: err instanceof Error ? err.message : String(err),
+                            });
                         }
                     }
 

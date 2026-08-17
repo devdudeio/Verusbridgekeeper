@@ -73,9 +73,10 @@ export function serializeEthFullProof(ethProof: Record<string, unknown>): Buffer
     parts.push(Buffer.from(removeHexPrefix(codeHash), 'hex'));
 
     // Nonce as varint
-    const nonce = typeof ethProof.nonce === 'string'
-        ? parseInt(ethProof.nonce as string, 16)
-        : Number(ethProof.nonce);
+    const nonce =
+        typeof ethProof.nonce === 'string'
+            ? parseInt(ethProof.nonce as string, 16)
+            : Number(ethProof.nonce);
     parts.push(writeVarInt(nonce));
 
     // Storage hash (32 bytes)

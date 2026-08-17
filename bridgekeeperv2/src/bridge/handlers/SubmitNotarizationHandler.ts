@@ -140,7 +140,12 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
 
         const notarizationObj = params[0] as INotarization;
         const evidenceObj = params[1] as {
-            evidence: { chainobjects: Array<{ vdxftype: string; value: { signatures: Record<string, unknown> } }> };
+            evidence: {
+                chainobjects: Array<{
+                    vdxftype: string;
+                    value: { signatures: Record<string, unknown> };
+                }>;
+            };
             output: { txid: string; voutnum: number };
         };
 
@@ -153,7 +158,10 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
             if (obj.vdxftype === SIG_VDXF_TYPE) {
                 const sigKeys = Object.keys(obj.value.signatures);
                 for (const key of sigKeys) {
-                    signatures[key] = obj.value.signatures[key] as { signatures: string[]; blockheight: number };
+                    signatures[key] = obj.value.signatures[key] as {
+                        signatures: string[];
+                        blockheight: number;
+                    };
                 }
             }
         }
@@ -178,7 +186,10 @@ export class SubmitNotarizationHandler implements IRpcHandler<unknown[], unknown
 
             // Static call to test for revert
             await delegator.setLatestData.staticCall(
-                serialized, txid, txidObj.voutnum, abiencodedSigData,
+                serialized,
+                txid,
+                txidObj.voutnum,
+                abiencodedSigData,
             );
 
             // Submit actual transaction

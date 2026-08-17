@@ -98,8 +98,9 @@ describe('EthereumProvider connection lifecycle', () => {
         const first = fakeProvider({ healthy: true });
         const second = fakeProvider({ healthy: true });
         let call = 0;
-        const eth = new EthereumProvider({ url: 'ws://unused', autoReconnect: false }, () =>
-            (call++ === 0 ? first.provider : second.provider) as never,
+        const eth = new EthereumProvider(
+            { url: 'ws://unused', autoReconnect: false },
+            () => (call++ === 0 ? first.provider : second.provider) as never,
         );
 
         await eth.connect();

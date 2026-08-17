@@ -155,10 +155,15 @@ export class BridgeKeeper {
             await rpcServer.listen();
             this.rpcServer = rpcServer;
 
-            log.info('bridgekeeper started', { port: configManager.rpcPort, ticker: config.ticker ?? 'VRSC' });
+            log.info('bridgekeeper started', {
+                port: configManager.rpcPort,
+                ticker: config.ticker ?? 'VRSC',
+            });
             return true;
         } catch (error) {
-            log.error('failed to start', { message: error instanceof Error ? error.message : String(error) });
+            log.error('failed to start', {
+                message: error instanceof Error ? error.message : String(error),
+            });
             return error instanceof Error ? error : new Error(String(error));
         }
     }
@@ -188,7 +193,9 @@ export class BridgeKeeper {
             log.info('bridgekeeper stopped');
             return true;
         } catch (error) {
-            log.error('error while stopping', { message: error instanceof Error ? error.message : String(error) });
+            log.error('error while stopping', {
+                message: error instanceof Error ? error.message : String(error),
+            });
             return error instanceof Error ? error : new Error(String(error));
         }
     }

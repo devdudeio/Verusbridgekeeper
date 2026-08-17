@@ -68,9 +68,7 @@ describe('ConfigManager file handling', () => {
         await cm.load();
         await cm.update({ ethnode: 'wss://example.invalid' });
 
-        const leftovers = fs
-            .readdirSync(path.dirname(confPath))
-            .filter((f) => f.includes('.tmp'));
+        const leftovers = fs.readdirSync(path.dirname(confPath)).filter((f) => f.includes('.tmp'));
         expect(leftovers).toEqual([]);
     });
 

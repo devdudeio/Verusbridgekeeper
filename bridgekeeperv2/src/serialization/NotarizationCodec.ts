@@ -12,10 +12,7 @@
  *   | uint32(prevheight) | CoinbaseCurrencyStates[] | ProofRoots[] | Nodes[]
  */
 
-import {
-    fromBase58Check,
-    toBase58Check,
-} from 'verus-typescript-primitives';
+import { fromBase58Check, toBase58Check } from 'verus-typescript-primitives';
 import {
     I_ADDRESS_VERSION as I_ADDR_VERSION,
     R_ADDRESS_VERSION as R_ADDR_VERSION,
@@ -52,22 +49,45 @@ function addHex(h: string): string {
     return h.startsWith('0x') ? h : '0x' + h;
 }
 
-
-
 /** Write a fixed-size unsigned integer (little-endian). */
 function writeUInt(value: number | bigint | string, bits: number): Buffer {
-    const v = typeof value === 'string' ? BigInt(value) : typeof value === 'number' ? BigInt(value) : value;
+    const v =
+        typeof value === 'string'
+            ? BigInt(value)
+            : typeof value === 'number'
+              ? BigInt(value)
+              : value;
     switch (bits) {
-        case 16: { const b = Buffer.alloc(2); b.writeUInt16LE(Number(v)); return b; }
-        case 32: { const b = Buffer.alloc(4); b.writeUInt32LE(Number(v)); return b; }
-        case 64: { const b = Buffer.alloc(8); b.writeBigInt64LE(v); return b; }
-        case 160: { const s = v.toString(16).padStart(40, '0'); return Buffer.from(s, 'hex'); }
-        case 256: { const s = removeHex(v.toString(16)).padStart(64, '0'); return Buffer.from(s, 'hex'); }
-        default: { const b = Buffer.alloc(1); b.writeUInt8(Number(v)); return b; }
+        case 16: {
+            const b = Buffer.alloc(2);
+            b.writeUInt16LE(Number(v));
+            return b;
+        }
+        case 32: {
+            const b = Buffer.alloc(4);
+            b.writeUInt32LE(Number(v));
+            return b;
+        }
+        case 64: {
+            const b = Buffer.alloc(8);
+            b.writeBigInt64LE(v);
+            return b;
+        }
+        case 160: {
+            const s = v.toString(16).padStart(40, '0');
+            return Buffer.from(s, 'hex');
+        }
+        case 256: {
+            const s = removeHex(v.toString(16)).padStart(64, '0');
+            return Buffer.from(s, 'hex');
+        }
+        default: {
+            const b = Buffer.alloc(1);
+            b.writeUInt8(Number(v));
+            return b;
+        }
     }
 }
-
-
 
 // ── Address types ────────────────────────────────────────────
 
@@ -77,14 +97,21 @@ const ETH_ADDRESS_TYPE = 9;
 const FLAG_DEST_AUX = 64;
 
 /** Encode a CTransferDestination. */
-function serializeCTransferDestination(ctd: { type: number; address: string; auxdests?: Array<{ type: number; address: string }> }): Buffer {
+function serializeCTransferDestination(ctd: {
+    type: number;
+    address: string;
+    auxdests?: Array<{ type: number; address: string }>;
+}): Buffer {
     const typeB = Buffer.alloc(1);
     typeB.writeUInt8(ctd.type);
     if (ctd.type === 0) return typeB;
 
     let destination: Buffer;
     const typeMask = ctd.type & 0x7f;
-    if ((typeMask & I_ADDRESS_TYPE) === I_ADDRESS_TYPE || (typeMask & R_ADDRESS_TYPE) === R_ADDRESS_TYPE) {
+    if (
+        (typeMask & I_ADDRESS_TYPE) === I_ADDRESS_TYPE ||
+        (typeMask & R_ADDRESS_TYPE) === R_ADDRESS_TYPE
+    ) {
         destination = fromBase58Check(removeHex(ctd.address)).hash;
     } else if ((typeMask & ETH_ADDRESS_TYPE) === ETH_ADDRESS_TYPE) {
         destination = Buffer.from(removeHex(ctd.address), 'hex');
@@ -101,7 +128,10 @@ function serializeCTransferDestination(ctd: { type: number; address: string; aux
             subType.writeUInt8(aux.type);
             const subMask = aux.type & 0x7f;
             let subDest: Buffer;
-            if ((subMask & I_ADDRESS_TYPE) === I_ADDRESS_TYPE || (subMask & R_ADDRESS_TYPE) === R_ADDRESS_TYPE) {
+            if (
+                (subMask & I_ADDRESS_TYPE) === I_ADDRESS_TYPE ||
+                (subMask & R_ADDRESS_TYPE) === R_ADDRESS_TYPE
+            ) {
                 subDest = fromBase58Check(removeHex(aux.address)).hash;
             } else {
                 subDest = Buffer.from(removeHex(aux.address), 'hex');
@@ -169,7 +199,10 @@ function serializeCoinbaseCurrencyState(cs: Record<string, unknown>): Buffer {
     out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyout as string), 64)]);
     out = Buffer.concat([out, writeUInt(convertToInt64(cs.preconvertedout as string), 64)]);
     out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyfees as string), 64)]);
-    out = Buffer.concat([out, writeUInt(convertToInt64(cs.primarycurrencyconversionfees as string), 64)]);
+    out = Buffer.concat([
+        out,
+        writeUInt(convertToInt64(cs.primarycurrencyconversionfees as string), 64),
+    ]);
 
     const curr = cs.currencies as Record<string, Record<string, unknown>> | undefined;
     out = Buffer.concat([out, serializeIntArray(curr, 'reservein', 64)]);
@@ -197,9 +230,9 @@ function serializeCurrencyState(cs: Record<string, unknown>): Buffer {
     // does too: it hands the field straight to serializeReserveCurrenciesArray
     // (notarizationSerializer.js:94-100), which reads `.length` off it. Making
     // the default live would serialize a currency state the legacy refuses.
-    const items = (isFractional(cs.flags as number)
-        ? cs.reservecurrencies
-        : cs.launchcurrencies) as Array<{
+    const items = (
+        isFractional(cs.flags as number) ? cs.reservecurrencies : cs.launchcurrencies
+    ) as Array<{
         currencyid: string;
         weight: string | number;
         reserves: string | number;
@@ -224,7 +257,9 @@ function serializeCoinbaseCurrencyStates(states: unknown): Buffer {
         items = states;
     } else if (states && typeof states === 'object') {
         // Object format: { iAddr: state, ... } → array of single-key objects
-        items = Object.entries(states as Record<string, unknown>).map(([, v]) => v as Record<string, unknown>);
+        items = Object.entries(states as Record<string, unknown>).map(
+            ([, v]) => v as Record<string, unknown>,
+        );
     } else {
         items = [];
     }
@@ -267,7 +302,10 @@ function serializeCProofRootArray(roots: Array<Record<string, unknown>>): Buffer
         out = Buffer.concat([out, writeUInt(item.height as number, 32)]);
         out = Buffer.concat([out, Buffer.from(reverseBytes(item.stateroot as string), 'hex')]);
         out = Buffer.concat([out, Buffer.from(reverseBytes(item.blockhash as string), 'hex')]);
-        out = Buffer.concat([out, Buffer.from(reverseBytes((item.power as string).padStart(64, '0')), 'hex')]);
+        out = Buffer.concat([
+            out,
+            Buffer.from(reverseBytes((item.power as string).padStart(64, '0')), 'hex'),
+        ]);
         if ((item.type as number) === 2) {
             // Ethereum type: include gas price
             out = Buffer.concat([out, writeUInt(convertToInt64(item.gasprice as string), 64)]);
@@ -294,13 +332,33 @@ class BufReader {
     buf: Buffer;
     pos = 0;
 
-    constructor(buf: Buffer) { this.buf = buf; }
+    constructor(buf: Buffer) {
+        this.buf = buf;
+    }
 
-    readUInt8(): number { return this.buf.readUInt8(this.pos++); }
-    readUInt16LE(): number { const v = this.buf.readUInt16LE(this.pos); this.pos += 2; return v; }
-    readUInt32LE(): number { const v = this.buf.readUInt32LE(this.pos); this.pos += 4; return v; }
-    readBigInt64LE(): bigint { const v = this.buf.readBigInt64LE(this.pos); this.pos += 8; return v; }
-    readBigUInt64LE(): bigint { const v = this.buf.readBigUInt64LE(this.pos); this.pos += 8; return v; }
+    readUInt8(): number {
+        return this.buf.readUInt8(this.pos++);
+    }
+    readUInt16LE(): number {
+        const v = this.buf.readUInt16LE(this.pos);
+        this.pos += 2;
+        return v;
+    }
+    readUInt32LE(): number {
+        const v = this.buf.readUInt32LE(this.pos);
+        this.pos += 4;
+        return v;
+    }
+    readBigInt64LE(): bigint {
+        const v = this.buf.readBigInt64LE(this.pos);
+        this.pos += 8;
+        return v;
+    }
+    readBigUInt64LE(): bigint {
+        const v = this.buf.readBigUInt64LE(this.pos);
+        this.pos += 8;
+        return v;
+    }
 
     readBytes(n: number): Buffer {
         const s = this.buf.subarray(this.pos, this.pos + n);
@@ -339,8 +397,12 @@ class BufReader {
         return Number(this.readBigUInt64LE());
     }
 
-    readUInt160Hex(): string { return this.readBytes(20).toString('hex'); }
-    readUInt256Hex(): string { return this.readBytes(32).toString('hex'); }
+    readUInt160Hex(): string {
+        return this.readBytes(20).toString('hex');
+    }
+    readUInt256Hex(): string {
+        return this.readBytes(32).toString('hex');
+    }
 }
 
 function hexToIAddress(hex: string): string {
@@ -373,16 +435,33 @@ export class NotarizationCodec {
     static serialize(notarization: INotarization | Record<string, unknown>): string {
         let out = writeVarInt(Number(notarization.version ?? 1));
         out = Buffer.concat([out, writeVarInt(notarizationFlagsFromObj(notarization))]);
-        out = Buffer.concat([out, serializeCTransferDestination(notarization.proposer as { type: number; address: string })]);
+        out = Buffer.concat([
+            out,
+            serializeCTransferDestination(
+                notarization.proposer as { type: number; address: string },
+            ),
+        ]);
         out = Buffer.concat([out, fromBase58Check(notarization.currencyid as string).hash]);
-        out = Buffer.concat([out, serializeCoinbaseCurrencyState(notarization.currencystate as Record<string, unknown>)]);
+        out = Buffer.concat([
+            out,
+            serializeCoinbaseCurrencyState(notarization.currencystate as Record<string, unknown>),
+        ]);
         out = Buffer.concat([out, writeUInt(notarization.notarizationheight as number, 32)]);
-        out = Buffer.concat([out, Buffer.from(reverseBytes(notarization.prevnotarizationtxid as string), 'hex')]);
+        out = Buffer.concat([
+            out,
+            Buffer.from(reverseBytes(notarization.prevnotarizationtxid as string), 'hex'),
+        ]);
         out = Buffer.concat([out, writeUInt(notarization.prevnotarizationout as number, 32)]);
-        out = Buffer.concat([out, Buffer.from(reverseBytes(notarization.hashprevcrossnotarization as string), 'hex')]);
+        out = Buffer.concat([
+            out,
+            Buffer.from(reverseBytes(notarization.hashprevcrossnotarization as string), 'hex'),
+        ]);
         out = Buffer.concat([out, writeUInt(notarization.prevheight as number, 32)]);
         out = Buffer.concat([out, serializeCoinbaseCurrencyStates(notarization.currencystates)]);
-        out = Buffer.concat([out, serializeCProofRootArray(notarization.proofroots as Array<Record<string, unknown>>)]);
+        out = Buffer.concat([
+            out,
+            serializeCProofRootArray(notarization.proofroots as Array<Record<string, unknown>>),
+        ]);
         // Same dead `?? []` as in serializeCurrencyState: the assertion made
         // it unreachable. The legacy passes notarization.nodes straight into
         // serializeNodes (notarizationSerializer.js:38, :156), which reads
@@ -490,9 +569,9 @@ function deserializeCoinbaseCurrencyState(r: BufReader): Record<string, unknown>
     state.primarycurrencyfees = uint64ToVerusFloat(r.readBigInt64LE());
     state.primarycurrencyconversionfees = uint64ToVerusFloat(r.readBigInt64LE());
 
-    const currencyItems = (isFractional(state.flags as number)
-        ? state.reservecurrencies
-        : state.launchcurrencies) as Array<{ currencyid: string }>;
+    const currencyItems = (
+        isFractional(state.flags as number) ? state.reservecurrencies : state.launchcurrencies
+    ) as Array<{ currencyid: string }>;
 
     state.currencies = deserializeCurrenciesMap(r, currencyItems);
 
@@ -563,7 +642,14 @@ function deserializeCurrenciesMap(
     r: BufReader,
     currencyItems: Array<{ currencyid: string }>,
 ): Record<string, Record<string, string>> {
-    const fields64 = ['reservein', 'primarycurrencyin', 'reserveout', 'lastconversionprice', 'viaconversionprice', 'fees'];
+    const fields64 = [
+        'reservein',
+        'primarycurrencyin',
+        'reserveout',
+        'lastconversionprice',
+        'viaconversionprice',
+        'fees',
+    ];
     const fields32 = ['priorweights'];
     const fieldsConv = ['conversionfees'];
 
@@ -641,7 +727,9 @@ function deserializeProofRoots(r: BufReader): Array<Record<string, unknown>> {
     return roots;
 }
 
-function deserializeProofNodes(r: BufReader): Array<{ networkaddress: string; nodeidentity: string }> {
+function deserializeProofNodes(
+    r: BufReader,
+): Array<{ networkaddress: string; nodeidentity: string }> {
     const count = r.readCompactSize();
     const nodes: Array<{ networkaddress: string; nodeidentity: string }> = [];
     for (let i = 0; i < count; i++) {

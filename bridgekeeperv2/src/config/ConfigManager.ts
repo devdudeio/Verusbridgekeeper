@@ -114,7 +114,9 @@ export class ConfigManager {
             const defaults = this.getDefaults();
             this.writeConfFile(confPath, defaults);
             this._wroteDefaults = true;
-            log.warn('default config created; edit it and restart', { path: path.normalize(confPath) });
+            log.warn('default config created; edit it and restart', {
+                path: path.normalize(confPath),
+            });
             this._config = defaults;
         }
 

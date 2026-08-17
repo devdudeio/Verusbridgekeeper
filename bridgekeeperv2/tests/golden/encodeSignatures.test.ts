@@ -13,7 +13,10 @@
 import { describe, it, expect } from 'vitest';
 import { toBase58Check } from 'verus-typescript-primitives';
 import { I_ADDR_VERSION } from 'verus-typescript-primitives/dist/constants/vdxf';
-import { encodeSignatures, splitSignature } from '../../src/bridge/handlers/SubmitNotarizationHandler';
+import {
+    encodeSignatures,
+    splitSignature,
+} from '../../src/bridge/handlers/SubmitNotarizationHandler';
 
 import chainVectors from './fixtures/real-notarization-sepolia.json';
 import { at } from '../helpers';

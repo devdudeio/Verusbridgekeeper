@@ -38,7 +38,7 @@ export class GetClaimableFeesHandler implements IRpcHandler<unknown[], unknown> 
 
         // Format as Verus key: 0x + padLeft(0c14 + rawAddress, 64)
         const raw = removeHexPrefix(address);
-        const formattedAddress = '0x' + (`0c14${raw}`).padStart(64, '0');
+        const formattedAddress = '0x' + `0c14${raw}`.padStart(64, '0');
 
         const delegator = this.deps.contracts.getDelegatorReadOnly();
         const feesSats: bigint = await delegator.claimableFees(formattedAddress);

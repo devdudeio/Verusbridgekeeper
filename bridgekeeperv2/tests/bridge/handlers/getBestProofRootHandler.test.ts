@@ -62,9 +62,11 @@ describe('GetBestProofRootHandler response shape', () => {
         // Returning false told the daemon "this candidate is invalid" when
         // the truth was "the node did not answer", so a provider hiccup could
         // make every candidate look invalid.
-        (deps.provider.getBlockWithTransaction as unknown as {
-            mockRejectedValue: (e: Error) => void;
-        }).mockRejectedValue(new Error('connection lost'));
+        (
+            deps.provider.getBlockWithTransaction as unknown as {
+                mockRejectedValue: (e: Error) => void;
+            }
+        ).mockRejectedValue(new Error('connection lost'));
 
         await expect(
             handler.handle([
@@ -124,8 +126,9 @@ describe('GetBestProofRootHandler response shape', () => {
         // (ethInteractor.js:1015). Returning bestindex -1 would be
         // indistinguishable from "no candidate was valid", and a null
         // latestproofroot is a value the legacy never emits.
-        (deps.provider.getBlock as unknown as { mockResolvedValue: (v: unknown) => void })
-            .mockResolvedValue(null);
+        (
+            deps.provider.getBlock as unknown as { mockResolvedValue: (v: unknown) => void }
+        ).mockResolvedValue(null);
 
         await expect(handler.handle([{ proofroots: [] }])).rejects.toThrow(/No latest block/);
     });

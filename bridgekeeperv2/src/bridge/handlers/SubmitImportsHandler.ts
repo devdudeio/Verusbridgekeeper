@@ -53,7 +53,9 @@ function conditionImport(importObj: Record<string, unknown>): Record<string, unk
 
     // Condition transfers
     if (Array.isArray(result.transfers)) {
-        result.transfers = (result.transfers as Array<Record<string, unknown>>).map(conditionTransfer);
+        result.transfers = (result.transfers as Array<Record<string, unknown>>).map(
+            conditionTransfer,
+        );
     }
 
     return result;
@@ -80,10 +82,13 @@ function conditionTransfer(transfer: Record<string, unknown>): Record<string, un
     }
 
     // Convert address fields
-    if (typeof t.feecurrencyid === 'string') t.feecurrencyid = addressToHex(t.feecurrencyid as string);
-    if (typeof t.destcurrencyid === 'string') t.destcurrencyid = addressToHex(t.destcurrencyid as string);
+    if (typeof t.feecurrencyid === 'string')
+        t.feecurrencyid = addressToHex(t.feecurrencyid as string);
+    if (typeof t.destcurrencyid === 'string')
+        t.destcurrencyid = addressToHex(t.destcurrencyid as string);
     if (typeof t.destsystemid === 'string') t.destsystemid = addressToHex(t.destsystemid as string);
-    if (typeof t.secondreserveid === 'string') t.secondreserveid = addressToHex(t.secondreserveid as string);
+    if (typeof t.secondreserveid === 'string')
+        t.secondreserveid = addressToHex(t.secondreserveid as string);
     if (typeof t.exportto === 'string') t.exportto = addressToHex(t.exportto as string);
 
     // Fees to bigint
@@ -94,7 +99,8 @@ function conditionTransfer(transfer: Record<string, unknown>): Record<string, un
         const dest = t.destination as Record<string, unknown>;
         if (typeof dest.address === 'string' && !dest.address.startsWith('0x')) {
             try {
-                dest.destinationaddress = '0x' + fromBase58Check(dest.address as string).hash.toString('hex');
+                dest.destinationaddress =
+                    '0x' + fromBase58Check(dest.address as string).hash.toString('hex');
             } catch {
                 dest.destinationaddress = dest.address;
             }
@@ -153,7 +159,8 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
                 const processed = await delegator.checkImport(importObj.txid);
                 if (processed) {
                     // Already processed — return last known hash
-                    const lastHash = this.deps.cache.submissions.get<string>('lastSubmitImportHash');
+                    const lastHash =
+                        this.deps.cache.submissions.get<string>('lastSubmitImportHash');
                     // Omit txid rather than sending it as null when the
                     // guard has no hash recorded.
                     return lastHash ? { txid: lastHash } : {};
@@ -173,7 +180,10 @@ export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImpor
             // Estimate gas
             const gasEstimate = await delegator.submitImports.estimateGas(importObj);
             if (gasEstimate > BigInt(SUBMIT_IMPORT_MAX_GAS)) {
-                return { error: true, message: `Gas limit exceeded: ${gasEstimate} > ${SUBMIT_IMPORT_MAX_GAS}` };
+                return {
+                    error: true,
+                    message: `Gas limit exceeded: ${gasEstimate} > ${SUBMIT_IMPORT_MAX_GAS}`,
+                };
             }
 
             // Submit the transaction
