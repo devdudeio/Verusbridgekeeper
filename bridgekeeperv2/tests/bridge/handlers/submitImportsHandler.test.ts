@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { SubmitImportsHandler } from '../../../src/bridge/handlers/SubmitImportsHandler';
 import { createMockDeps } from './helpers';
 import type { IHandlerDependencies } from '../../../src/bridge/handlers/types';
+import { asMock } from '../../helpers';
 
 describe('SubmitImportsHandler', () => {
     let handler: SubmitImportsHandler;
@@ -21,7 +22,7 @@ describe('SubmitImportsHandler', () => {
     });
 
     it('should return error when no wallet configured', async () => {
-        (deps.provider.getWallet as any).mockImplementation(() => {
+        asMock(deps.provider.getWallet).mockImplementation(() => {
             throw new Error('No wallet');
         });
 
@@ -32,10 +33,10 @@ describe('SubmitImportsHandler', () => {
 
     it('should skip already processed imports', async () => {
         const delegator = deps.contracts.getDelegator();
-        (delegator.checkImport as any).mockResolvedValue(true);
+        asMock(delegator.checkImport).mockResolvedValue(true);
         // The last submitted hash lives in the submissions store, which
         // survives the cache clear a notarization event triggers.
-        (deps.cache.submissions.get as any).mockReturnValue('0xpreviousTx');
+        asMock(deps.cache.submissions.get).mockReturnValue('0xpreviousTx');
 
         const result = await handler.handle([{ txid: '0xabc123' }]);
         expect(result.txid).toBe('0xpreviousTx');

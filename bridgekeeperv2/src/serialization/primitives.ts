@@ -32,7 +32,7 @@ export function writeVarInt(value: number): Buffer {
     let n = value;
     let len = 0;
 
-    while (true) {
+    for (;;) {
         tmp[len] = (n & 0x7f) | (len ? 0x80 : 0x00);
         if (n <= 0x7f) break;
         n = Math.floor(n / 128) - 1;

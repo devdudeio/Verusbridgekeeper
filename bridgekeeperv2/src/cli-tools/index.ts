@@ -49,7 +49,7 @@ export class CliMenu {
         const renderer = new MenuRenderer(this.ticker, tools);
         const runner = new ToolRunner();
 
-        while (true) {
+        for (;;) {
             const selected = await renderer.showMainMenu();
             if (!selected) {
                 console.log('Goodbye!');

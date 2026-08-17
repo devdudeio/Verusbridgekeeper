@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "verify": "npm run typecheck && npm run lint && npm test",
     "tools": "ts-node src/cli.ts tools",
-    "lint": "eslint src/ tests/",
+    "lint": "eslint src/ tests/ --max-warnings 0",
     "lint:fix": "eslint src/ tests/ --fix",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -38,6 +38,6 @@
     "vitest": "^4.0.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.2.0"
   }
 }

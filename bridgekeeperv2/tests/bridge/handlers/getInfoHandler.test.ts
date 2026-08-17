@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { GetInfoHandler } from '../../../src/bridge/handlers/GetInfoHandler';
 import { createMockDeps } from './helpers';
 import type { IHandlerDependencies } from '../../../src/bridge/handlers/types';
+import { asMock } from '../../helpers';
 
 describe('GetInfoHandler', () => {
     let handler: GetInfoHandler;
@@ -31,7 +32,7 @@ describe('GetInfoHandler', () => {
         // First call — stores in cache
         await handler.handle();
         // Mock cache to return stored value
-        (deps.cache.api.get as any).mockReturnValue({
+        asMock(deps.cache.api.get).mockReturnValue({
             version: '2.0.0',
             name: 'VETH',
             blocks: 100,
@@ -47,13 +48,13 @@ describe('GetInfoHandler', () => {
     });
 
     it('should throw when provider is offline', async () => {
-        (deps.provider.isOnline as any).mockResolvedValue(false);
+        asMock(deps.provider.isOnline).mockResolvedValue(false);
 
         await expect(handler.handle()).rejects.toThrow('web3 provider is not connected');
     });
 
     it('should throw when no block data is available', async () => {
-        (deps.provider.getBlock as any).mockResolvedValue(null);
+        asMock(deps.provider.getBlock).mockResolvedValue(null);
 
         await expect(handler.handle()).rejects.toThrow('No block data available');
     });

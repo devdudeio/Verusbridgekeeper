@@ -11,6 +11,20 @@
  * These fail with the index and the actual length instead.
  */
 
+import type { Mock } from 'vitest';
+
+/**
+ * View a port method as the vitest mock backing it.
+ *
+ * The doubles in helpers.ts are typed as the port they satisfy, so the mock
+ * controls — mockReturnValue and friends — are not on the type. Tests used to
+ * cast each one with `as any`, which turns off checking for the whole
+ * expression; this narrows to the mock interface instead.
+ */
+export function asMock(fn: unknown): Mock {
+    return fn as Mock;
+}
+
 /**
  * The element at `index`, or a failure naming what was missing.
  *

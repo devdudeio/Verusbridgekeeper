@@ -14,20 +14,23 @@ export default tseslint.config(
             },
         },
         rules: {
-            // Type-aware rules. `project` was already set — the type information
-            // was being computed on every run and no rule consumed it. These are
-            // warnings for now and become errors once the existing violations
-            // are fixed; several of them sit in the transaction-sending path.
-            '@typescript-eslint/no-floating-promises': 'warn',
-            '@typescript-eslint/await-thenable': 'warn',
-            '@typescript-eslint/no-misused-promises': 'warn',
-            '@typescript-eslint/no-unnecessary-condition': 'warn',
+            // Type-aware rules, now errors. They were introduced as warnings
+            // because 39 violations existed; those are fixed, and three of
+            // them were real — a boolean awaited as a promise in both
+            // cli-tool provider builders, three dropped rejections in the
+            // reconnect path, and an async signal handler whose promise node
+            // discards. Warnings that nobody has to clear do not stay at
+            // zero.
+            '@typescript-eslint/no-floating-promises': 'error',
+            '@typescript-eslint/await-thenable': 'error',
+            '@typescript-eslint/no-misused-promises': 'error',
+            '@typescript-eslint/no-unnecessary-condition': 'error',
             '@typescript-eslint/no-unused-vars': [
-                'warn',
+                'error',
                 { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
             ],
             '@typescript-eslint/explicit-function-return-type': 'off',
-            '@typescript-eslint/no-explicit-any': 'warn',
+            '@typescript-eslint/no-explicit-any': 'error',
             'no-console': 'off',
         },
     },

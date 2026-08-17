@@ -40,7 +40,7 @@ export class CacheManager {
         this.stopPruning();
         this.pruneTimer = setInterval(() => this.prune(), intervalMs);
         // A cache sweep should not keep the process alive on its own.
-        this.pruneTimer.unref?.();
+        this.pruneTimer.unref();
     }
 
     /** Stop the periodic sweep. */

@@ -190,9 +190,20 @@ function serializeCurrencyState(cs: Record<string, unknown>): Buffer {
     out = Buffer.concat([out, writeUInt(cs.flags as number, 16)]);
     out = Buffer.concat([out, fromBase58Check(removeHex(cs.currencyid as string)).hash]);
 
+    // No `?? []` default. It used to be written here, but the assertion binds
+    // tighter than `??`, so the left side was already non-nullable and the
+    // default was dead code — an absent field threw on the next `.length`
+    // rather than serializing as empty. That happens to be what the legacy
+    // does too: it hands the field straight to serializeReserveCurrenciesArray
+    // (notarizationSerializer.js:94-100), which reads `.length` off it. Making
+    // the default live would serialize a currency state the legacy refuses.
     const items = (isFractional(cs.flags as number)
         ? cs.reservecurrencies
-        : cs.launchcurrencies) as Array<{ currencyid: string; weight: string | number; reserves: string | number }> ?? [];
+        : cs.launchcurrencies) as Array<{
+        currencyid: string;
+        weight: string | number;
+        reserves: string | number;
+    }>;
 
     out = Buffer.concat([out, serializeReserveCurrenciesArray(items)]);
     out = Buffer.concat([out, serializeReserveWeightsArray(items)]);
@@ -308,7 +319,7 @@ class BufReader {
      */
     readVarInt(): number {
         let n = 0n;
-        while (true) {
+        for (;;) {
             const ch = this.readUInt8();
             n = n * 128n + BigInt(ch & 0x7f);
             if (ch & 0x80) n++;
@@ -372,7 +383,16 @@ export class NotarizationCodec {
         out = Buffer.concat([out, writeUInt(notarization.prevheight as number, 32)]);
         out = Buffer.concat([out, serializeCoinbaseCurrencyStates(notarization.currencystates)]);
         out = Buffer.concat([out, serializeCProofRootArray(notarization.proofroots as Array<Record<string, unknown>>)]);
-        out = Buffer.concat([out, serializeNodes(notarization.nodes as Array<{ networkaddress: string; nodeidentity: string }> ?? [])]);
+        // Same dead `?? []` as in serializeCurrencyState: the assertion made
+        // it unreachable. The legacy passes notarization.nodes straight into
+        // serializeNodes (notarizationSerializer.js:38, :156), which reads
+        // `.length`, so a notarization without nodes fails on both sides.
+        out = Buffer.concat([
+            out,
+            serializeNodes(
+                notarization.nodes as Array<{ networkaddress: string; nodeidentity: string }>,
+            ),
+        ]);
 
         return addHex(out.toString('hex'));
     }
@@ -472,7 +492,7 @@ function deserializeCoinbaseCurrencyState(r: BufReader): Record<string, unknown>
 
     const currencyItems = (isFractional(state.flags as number)
         ? state.reservecurrencies
-        : state.launchcurrencies) as Array<{ currencyid: string }> ?? [];
+        : state.launchcurrencies) as Array<{ currencyid: string }>;
 
     state.currencies = deserializeCurrenciesMap(r, currencyItems);
 

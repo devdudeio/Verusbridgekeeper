@@ -43,6 +43,20 @@ export class EthereumProvider {
     private lastPrivateKey?: string;
     /** Set by disconnect() so an in-flight retry loop cannot resurrect the provider. */
     private stopped = false;
+
+    /**
+     * Whether disconnect() has been called.
+     *
+     * Read through a getter, not the field. attemptReconnect() returns early
+     * on `this.stopped`, which narrows the field to false for the rest of the
+     * function — including the retry loop below, where it is the exit
+     * condition and is set from another task while the loop awaits. TypeScript
+     * does not widen a property narrowing across an await; a getter call is
+     * not narrowed at all.
+     */
+    private get isStopped(): boolean {
+        return this.stopped;
+    }
     private readonly createProvider: () => ethers.WebSocketProvider;
 
     /**
@@ -457,7 +471,7 @@ export class EthereumProvider {
             // Retry until it works or disconnect() is called. A bridge keeper
             // whose Ethereum node restarts must come back on its own; giving
             // up converts a recoverable outage into a manual-restart incident.
-            while (!this.stopped) {
+            while (!this.isStopped) {
                 this.reconnectAttempts++;
                 log.info('reconnecting', { attempt: this.reconnectAttempts });
 

@@ -65,7 +65,7 @@ export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
     await waitUntilReady(provider);
     const delegator = new ethers.Contract(
         ctx.delegatorAddress,
-        abi.default ?? abi,
+        abi.default,
         provider,
     ) as IDelegatorContract;
     return { provider, delegator };
@@ -119,7 +119,7 @@ export async function createToolProvider(ctx: IToolContext): Promise<{
     const wallet = new ethers.Wallet(ctx.privateKey, provider);
     const delegator = new ethers.Contract(
         ctx.delegatorAddress,
-        abi.default ?? abi,
+        abi.default,
         wallet,
     ) as IDelegatorContract;
     return { provider, wallet, delegator };

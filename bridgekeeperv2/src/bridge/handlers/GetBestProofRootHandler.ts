@@ -171,9 +171,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
             height,
             (count) => (count === 1 ? 0 : Math.ceil(count / 2)),
         );
-        if (!tx) throw new Error(`Transaction not found at block ${height}`);
-
-        const gasPriceInSats = (tx.gasPrice ?? 0n) / 10n;
+        const gasPriceInSats = tx.gasPrice / 10n;
         const ethSystemId = CHAIN_CONFIG.VETH_CURRENCY_ID[ticker as 'VRSCTEST' | 'VRSC'];
 
         const result: Record<string, unknown> = {
@@ -203,7 +201,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
             //
             // Both keepers also accept a zero power outright in checkProofRoot
             // below, so nothing downstream depends on the distinction.
-            power: (block.difficulty ?? 0n).toString(16),
+            power: block.difficulty.toString(16),
             gasprice: this.computeGasPriceString(height, gasPriceInSats, ticker),
         };
 

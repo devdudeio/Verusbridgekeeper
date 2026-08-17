@@ -73,7 +73,7 @@ describe('spend policy', () => {
             const r = (await new SubmitNotarizationHandler(deps).handle(
                 NOTARIZATION_PARAMS,
             )) as Record<string, unknown>;
-            message = String(r?.message ?? '');
+            message = String(r.message ?? '');
         } catch (err) {
             message = err instanceof Error ? err.message : String(err);
         }

@@ -246,10 +246,10 @@ describe('RpcServer queue and timeout', () => {
     it('does not leave a timer pending after a fast response', async () => {
         // The losing race timer used to be left running for its full
         // duration on every request.
-        const before = process.getActiveResourcesInfo?.().filter((r) => r === 'Timeout').length ?? 0;
+        const before = process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
         await call(port, { method: 'ok', params: [] });
         await new Promise((r) => setTimeout(r, 20));
-        const after = process.getActiveResourcesInfo?.().filter((r) => r === 'Timeout').length ?? 0;
+        const after = process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
         expect(after).toBeLessThanOrEqual(before);
     });
 });

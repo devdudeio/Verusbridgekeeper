@@ -106,17 +106,17 @@ export class RpcServer {
 
             const graceTimer = setTimeout(() => {
                 this.addLog(`Forcing shutdown after ${graceMs} ms`);
-                this.server.closeAllConnections?.();
+                this.server.closeAllConnections();
                 finish();
             }, graceMs);
             // Do not hold the process open just to wait for the grace period.
-            graceTimer.unref?.();
+            graceTimer.unref();
 
             this.server.close((err) => finish(err ?? undefined));
 
             // Connections sitting idle between keep-alive requests will never
             // end on their own; in-flight ones are left to finish.
-            this.server.closeIdleConnections?.();
+            this.server.closeIdleConnections();
         });
     }
 
@@ -292,6 +292,11 @@ export class RpcServer {
                 if (raceTimer) clearTimeout(raceTimer);
             }
 
+            // responseSent is set from the timeout callback below, which the
+            // rule's flow analysis does not follow across the await. The flag
+            // is what stops a late handler answering a request the timeout
+            // already answered.
+            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
             if (!responseSent) {
                 responseSent = true;
                 const rpcResponse = result as IRpcResponse;
