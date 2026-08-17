@@ -39,6 +39,7 @@ import {
     TESTNET_ETH_GAS_REDUCTION_HEIGHT3,
     ETH_GAS_REDUCTION_HEIGHT3,
 } from '../../config/constants';
+import { uint64ToVerusFloat, verusFloatToSats } from '../../serialization/primitives';
 
 /** Reverse bytes of a hex string (pair-wise) */
 function reverseBytes(hex: string): string {
@@ -47,22 +48,6 @@ function reverseBytes(hex: string): string {
 }
 
 /** Convert uint64 sats to "X.XXXXXXXX" */
-function uint64ToVerusFloat(sats: bigint): string {
-    const SATS = 100000000n;
-    const whole = sats / SATS;
-    let frac = (sats % SATS).toString();
-    while (frac.length < 8) frac = '0' + frac;
-    return `${whole}.${frac}`;
-}
-
-/** Convert a verus-float string to sats (bigint) */
-function verusFloatToSats(vf: string | number): bigint {
-    const s = String(vf);
-    const [whole = '0', frac = ''] = s.split('.');
-    const fracPad = frac.padEnd(8, '0').slice(0, 8);
-    return BigInt(whole) * 100000000n + BigInt(fracPad);
-}
-
 /** Input proof root from the Verus daemon */
 interface IInputProofRoot {
     version: number;

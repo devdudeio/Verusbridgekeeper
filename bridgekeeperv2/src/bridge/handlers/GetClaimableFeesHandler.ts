@@ -9,16 +9,9 @@
 import { IRpcHandler } from '../../types/rpc';
 import { IHandlerDependencies } from './types';
 import { removeHexPrefix } from '../../utils/hex';
+import { uint64ToVerusFloat } from '../../serialization/primitives';
 
 /** Convert a uint64 satoshi value to a "X.XXXXXXXX" Verus-float string. */
-function uint64ToVerusFloat(sats: bigint): string {
-    const SATS = 100000000n;
-    const whole = sats / SATS;
-    let frac = (sats < 0n ? -(sats % SATS) : sats % SATS).toString();
-    while (frac.length < 8) frac = '0' + frac;
-    return `${sats < 0n ? '-' : ''}${whole}.${frac}`;
-}
-
 export class GetClaimableFeesHandler implements IRpcHandler<unknown[], unknown> {
     readonly method = 'getclaimablefees';
     private deps: IHandlerDependencies;

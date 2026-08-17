@@ -10,6 +10,7 @@
 
 import { ethers } from 'ethers';
 import { ICliTool, IToolContext, ToolCategory, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import { uint64ToVerusFloat } from '../../serialization/primitives';
 
 /** VDXF key for the notary fee pool */
 const VDXF_SYSTEM_NOTARIZATION_NOTARYFEEPOOL =
@@ -23,13 +24,6 @@ const EMPTY_LOCATION =
  * Convert a wei-scale integer to a Verus 8-decimal-place float string.
  * uint64ToVerusFloat from the old utils.js — Verus uses satoshi-like 10^8 units.
  */
-function uint64ToVerusFloat(value: bigint): string {
-    const SATS = 100_000_000n;
-    const whole = value / SATS;
-    const frac = value % SATS;
-    return `${whole}.${frac.toString().padStart(8, '0')}`;
-}
-
 export class ClaimFeesTool implements ICliTool {
     readonly name = 'Claim Pool Fees';
     readonly description = 'Claim accumulated notary pool fees (ETH)';

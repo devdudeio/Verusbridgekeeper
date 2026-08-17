@@ -11,6 +11,7 @@
 import { ethers } from 'ethers';
 import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider } from '../types';
 import { ContractType } from '../../config/constants';
+import { uint64ToVerusFloat } from '../../serialization/primitives';
 
 /* ----- VDXF keys ----- */
 const VDXF_SYSTEM_DAI_HOLDINGS =
@@ -35,13 +36,6 @@ const NUM_SUB_CONTRACTS = 11;
 
 function rmul(x: bigint, y: bigint): bigint {
     return (x * y) / RAY;
-}
-
-function uint64ToVerusFloat(value: bigint): string {
-    const SATS = 100_000_000n;
-    const whole = value / SATS;
-    const frac = value % SATS;
-    return `${whole}.${frac.toString().padStart(8, '0')}`;
 }
 
 export class DiagnosticsTool implements ICliTool {

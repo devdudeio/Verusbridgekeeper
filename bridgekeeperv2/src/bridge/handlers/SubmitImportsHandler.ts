@@ -14,6 +14,7 @@ import { IRpcHandler } from '../../types/rpc';
 import { ISubmitImportsResult, IHandlerDependencies } from './types';
 import { fromBase58Check } from 'verus-typescript-primitives';
 import { SUBMIT_IMPORT_MAX_GAS } from '../../config/constants';
+import { verusFloatToSats } from '../../serialization/primitives';
 
 /** Convert a Verus base58 address to 0x-prefixed ETH hex. */
 function addressToHex(addr: string): string {
@@ -106,13 +107,6 @@ function conditionTransfer(transfer: Record<string, unknown>): Record<string, un
 }
 
 /** Convert a Verus-float "X.XXXXXXXX" to satoshi bigint. */
-function verusFloatToSats(vf: string): bigint {
-    const s = String(vf);
-    const [whole = '0', frac = ''] = s.split('.');
-    const fracPad = frac.padEnd(8, '0').slice(0, 8);
-    return BigInt(whole) * 100000000n + BigInt(fracPad);
-}
-
 export class SubmitImportsHandler implements IRpcHandler<unknown[], ISubmitImportsResult> {
     readonly method = 'submitimports';
     private deps: IHandlerDependencies;
