@@ -467,12 +467,10 @@ export function createOutboundTransfers(transfers: IContractTransfer[]): IOutbou
                 address: primaryAddr,
             };
 
-            // Check for aux dests even on short addresses
-            if ((destType & FLAG_DEST_AUX) === FLAG_DEST_AUX && destAddrHex.length > 40) {
-                const auxType = parseInt(destAddrHex.slice(140, 142), 16);
-                const auxAddr = hexAddressToBase58(auxType, destAddrHex.slice(144));
-                outTransfer.destination.auxdests = [{ type: auxType, address: auxAddr }];
-            }
+            // No aux-dest branch here: this arm is reached only when
+            // destAddrHex.length <= 40, and an aux destination needs the
+            // extended 92-byte blob. The condition that used to sit here also
+            // tested `destAddrHex.length > 40`, so it could never be true.
         }
 
         return outTransfer;

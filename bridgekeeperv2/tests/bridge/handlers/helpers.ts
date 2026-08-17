@@ -86,11 +86,12 @@ export function createMockDeps(overrides?: Partial<IHandlerDependencies>): IHand
             getcurrency: vi.fn().mockResolvedValue('0x'),
             bestForks: vi.fn().mockResolvedValue('0x'),
             lastImportInfo: vi.fn().mockResolvedValue('0x' + '00'.repeat(128)),
+            lastTxIdImport: vi.fn().mockResolvedValue('0x' + '11'.repeat(32)),
+            getAddress: vi.fn().mockResolvedValue(DELEGATOR_ADDRESS),
             // Used by GetExportsHandler; absent before the export
             // characterization test needed them.
             exportHeights: vi.fn().mockResolvedValue(1000n),
             getReadyExportsByRange: vi.fn().mockResolvedValue([EXPORT_SET]),
-            getAddress: vi.fn().mockResolvedValue(DELEGATOR_ADDRESS),
         }),
     } as any;
 
