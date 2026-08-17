@@ -34,9 +34,9 @@ describe('redaction', () => {
             string,
             unknown
         >;
-        expect(r.privatekey).toBe('[redacted]');
-        expect(r.rpcPassword).toBe('[redacted]');
-        expect(r.userpass).toBe('[redacted]');
+        expect(r['privatekey']).toBe('[redacted]');
+        expect(r['rpcPassword']).toBe('[redacted]');
+        expect(r['userpass']).toBe('[redacted]');
     });
 
     it('redacts key-shaped values even under an innocent key name', () => {
@@ -46,8 +46,8 @@ describe('redaction', () => {
             string,
             unknown
         >;
-        expect(String(r.message)).not.toContain(KEY_SHAPED);
-        expect(String(r.message)).toContain('[redacted]');
+        expect(String(r['message'])).not.toContain(KEY_SHAPED);
+        expect(String(r['message'])).toContain('[redacted]');
     });
 
     it('reaches into nested structures and arrays', () => {
@@ -66,7 +66,7 @@ describe('redaction', () => {
 
     it('does not recurse forever on a cycle', () => {
         const a: Record<string, unknown> = {};
-        a.self = a;
+        a['self'] = a;
         expect(() => redact(a)).not.toThrow();
     });
 });

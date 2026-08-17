@@ -32,15 +32,15 @@ export function getPbaasRootPath(ticker: Ticker): string {
     if (!roots[platformKey]) throw new Error(`Unsupported platform: ${platform}`);
 
     if (platform === 'win32') {
-        const appData = process.env.APPDATA || homeDir;
-        return path.normalize(appData + roots.win32);
+        const appData = process.env['APPDATA'] || homeDir;
+        return path.normalize(appData + roots['win32']);
     }
 
     if (platform === 'darwin') {
-        return homeDir + roots.darwin;
+        return homeDir + roots['darwin'];
     }
 
-    return homeDir + roots.linux;
+    return homeDir + roots['linux'];
 }
 
 /** Get the full conf file path for a given ticker's veth chain */
@@ -75,13 +75,13 @@ export function getVerusConfPath(ticker: Ticker): string {
     if (!paths[platformKey]) throw new Error(`Unsupported platform: ${platform}`);
 
     if (platform === 'win32') {
-        const appData = process.env.APPDATA || homeDir;
-        return path.normalize(appData + paths.win32);
+        const appData = process.env['APPDATA'] || homeDir;
+        return path.normalize(appData + paths['win32']);
     }
 
     if (platform === 'darwin') {
-        return homeDir + paths.darwin;
+        return homeDir + paths['darwin'];
     }
 
-    return homeDir + paths.linux;
+    return homeDir + paths['linux'];
 }

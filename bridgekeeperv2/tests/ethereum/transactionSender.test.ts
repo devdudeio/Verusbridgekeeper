@@ -53,7 +53,7 @@ describe('TransactionSender', () => {
         await sender.sendContractTransaction(makeContract(goodReceipt, sent), 'setLatestData', [1]);
 
         expect(getTransactionCount).toHaveBeenCalledWith(expect.any(String), 'pending');
-        expect(at(sent, 0).nonce).toBe(7);
+        expect(at(sent, 0)['nonce']).toBe(7);
     });
 
     it('does not reuse a nonce across concurrent sends', async () => {
@@ -72,7 +72,7 @@ describe('TransactionSender', () => {
             sender.sendContractTransaction(contract, 'setLatestData', [3]),
         ]);
 
-        expect(sent.map((o) => o.nonce)).toEqual([3, 4, 5]);
+        expect(sent.map((o) => o['nonce'])).toEqual([3, 4, 5]);
     });
 
     it('serialises broadcast so two sends cannot interleave nonce allocation', async () => {
@@ -171,7 +171,7 @@ describe('TransactionSender', () => {
             string,
             { estimateGas: ReturnType<typeof vi.fn> }
         >;
-        const est = at([methods.setLatestData], 0).estimateGas;
+        const est = at([methods['setLatestData']], 0).estimateGas;
         expect(est).toHaveBeenCalledWith(1, { value: 5n });
     });
 
@@ -183,7 +183,7 @@ describe('TransactionSender', () => {
 
         await sender.sendContractTransaction(makeContract(goodReceipt, sent), 'setLatestData', [1]);
 
-        expect(at(sent, 0).gasLimit).toBe(120_000n); // 100k + 20%
+        expect(at(sent, 0)['gasLimit']).toBe(120_000n); // 100k + 20%
     });
 
     it('lets an explicit gasLimit win without erasing it by spread order', async () => {
@@ -202,7 +202,7 @@ describe('TransactionSender', () => {
             { gasLimit: 999n },
         );
 
-        expect(at(sent, 0).gasLimit).toBe(999n);
+        expect(at(sent, 0)['gasLimit']).toBe(999n);
     });
 
     it('treats a reverted transaction as a failure', async () => {
@@ -243,7 +243,7 @@ describe('TransactionSender', () => {
 
         await sender.sendContractTransaction(makeContract(goodReceipt, sent), 'setLatestData', [2]);
 
-        expect(at(sent, 0).nonce).toBe(4);
+        expect(at(sent, 0)['nonce']).toBe(4);
     });
 
     it('resynchronises from the chain when the broadcast itself fails', async () => {
@@ -271,6 +271,6 @@ describe('TransactionSender', () => {
         await sender.sendContractTransaction(makeContract(goodReceipt, sent), 'setLatestData', [2]);
 
         expect(getTransactionCount).toHaveBeenCalledTimes(2);
-        expect(at(sent, 0).nonce).toBe(3);
+        expect(at(sent, 0)['nonce']).toBe(3);
     });
 });

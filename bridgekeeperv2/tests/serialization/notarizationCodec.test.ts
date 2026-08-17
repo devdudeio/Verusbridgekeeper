@@ -375,7 +375,7 @@ describe('NotarizationCodec', () => {
             const parsed = NotarizationCodec.deserialize(hex);
             const states = parsed.currencystates as Array<Record<string, unknown>>;
             const bridge = Object.values(at(states, 1))[0] as Record<string, unknown>;
-            expect(bridge.supply).toBe('1000000.00000000');
+            expect(bridge['supply']).toBe('1000000.00000000');
         });
 
         it('should roundtrip — deserialize(serialize(check2)) preserves key fields', () => {

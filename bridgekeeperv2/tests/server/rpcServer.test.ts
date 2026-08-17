@@ -131,7 +131,7 @@ describe('RpcServer error envelope', () => {
     it('answers an unknown method 500 rather than silently succeeding', async () => {
         const r = await call(port, { method: 'nosuchmethod', params: [] });
         expect(r.status).toBe(500);
-        expect((r.body.result as { error: boolean }).error).toBe(true);
+        expect((r.body['result'] as { error: boolean }).error).toBe(true);
     });
 
     it('rejects a wrong credential with 401', async () => {
@@ -231,7 +231,7 @@ describe('RpcServer queue and timeout', () => {
     it('fails a handler that exceeds the request timeout', async () => {
         const r = await call(port, { method: 'slow', params: [] });
         expect(r.status).toBe(500);
-        expect((r.body.result as { message: string }).message).toMatch(/Handler timeout/);
+        expect((r.body['result'] as { message: string }).message).toMatch(/Handler timeout/);
     });
 
     it('sheds load instead of queueing without bound', async () => {
@@ -242,7 +242,7 @@ describe('RpcServer queue and timeout', () => {
 
         const shed = results.filter((r) => r.status === 503);
         expect(shed.length).toBeGreaterThan(0);
-        expect((at(shed, 0).body.result as { message: string }).message).toMatch(/busy/);
+        expect((at(shed, 0).body['result'] as { message: string }).message).toMatch(/busy/);
 
         // The ones that were accepted fail on the handler timeout, not by
         // hanging forever.

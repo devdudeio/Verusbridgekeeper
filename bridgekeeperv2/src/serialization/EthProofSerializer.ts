@@ -53,15 +53,15 @@ export function serializeEthFullProof(ethProof: Record<string, unknown>): Buffer
     parts.push(merkleBranchBase);
 
     // Serialize account proof
-    const accountProof = ethProof.accountProof as string[];
+    const accountProof = ethProof['accountProof'] as string[];
     parts.push(serializeProofArray(accountProof));
 
     // Address (20 bytes)
-    const address = ethProof.address as string;
+    const address = ethProof['address'] as string;
     parts.push(Buffer.from(removeHexPrefix(address), 'hex'));
 
     // Balance as 32 bytes LE-reversed
-    const balance = ethProof.balance as string;
+    const balance = ethProof['balance'] as string;
     const balanceHex = removeHexPrefix(
         typeof balance === 'string' ? balance : '0x' + BigInt(balance).toString(16),
     );
@@ -69,31 +69,31 @@ export function serializeEthFullProof(ethProof: Record<string, unknown>): Buffer
     parts.push(Buffer.from(balancePadded, 'hex'));
 
     // Code hash (32 bytes)
-    const codeHash = ethProof.codeHash as string;
+    const codeHash = ethProof['codeHash'] as string;
     parts.push(Buffer.from(removeHexPrefix(codeHash), 'hex'));
 
     // Nonce as varint
     const nonce =
-        typeof ethProof.nonce === 'string'
-            ? parseInt(ethProof.nonce as string, 16)
-            : Number(ethProof.nonce);
+        typeof ethProof['nonce'] === 'string'
+            ? parseInt(ethProof['nonce'] as string, 16)
+            : Number(ethProof['nonce']);
     parts.push(writeVarInt(nonce));
 
     // Storage hash (32 bytes)
-    const storageHash = ethProof.storageHash as string;
+    const storageHash = ethProof['storageHash'] as string;
     parts.push(Buffer.from(removeHexPrefix(storageHash), 'hex'));
 
     // Storage proof (first entry only). eth_getProof returns one entry per
     // requested key and the caller requests exactly one; an empty array means
     // the node answered something else, which is worth saying rather than
     // failing on a property of undefined.
-    const storageProof = (ethProof.storageProof as Array<Record<string, unknown>>)[0];
+    const storageProof = (ethProof['storageProof'] as Array<Record<string, unknown>>)[0];
     if (!storageProof) {
         throw new Error('eth_getProof returned no storageProof entry');
     }
-    const storageKey = removeHexPrefix(storageProof.key as string);
+    const storageKey = removeHexPrefix(storageProof['key'] as string);
     parts.push(Buffer.from(padHex(storageKey, 32), 'hex'));
-    parts.push(serializeProofArray(storageProof.proof as string[]));
+    parts.push(serializeProofArray(storageProof['proof'] as string[]));
 
     return Buffer.concat(parts);
 }

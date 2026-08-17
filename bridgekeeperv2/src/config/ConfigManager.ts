@@ -128,15 +128,15 @@ export class ConfigManager {
         const config = ini.parse(data);
 
         return {
-            rpcuser: config.rpcuser || '',
-            rpcpassword: config.rpcpassword || '',
-            rpcport: config.rpcport || (this._ticker === 'VRSCTEST' ? '8002' : '8000'),
-            rpchost: config.rpchost || '127.0.0.1',
-            rpcallowip: config.rpcallowip || '127.0.0.1',
-            ethnode: config.ethnode || '',
-            delegatorcontractaddress: config.delegatorcontractaddress || '',
-            privatekey: config.privatekey || '',
-            nowitnesssubmissions: config.nowitnesssubmissions,
+            rpcuser: config['rpcuser'] || '',
+            rpcpassword: config['rpcpassword'] || '',
+            rpcport: config['rpcport'] || (this._ticker === 'VRSCTEST' ? '8002' : '8000'),
+            rpchost: config['rpchost'] || '127.0.0.1',
+            rpcallowip: config['rpcallowip'] || '127.0.0.1',
+            ethnode: config['ethnode'] || '',
+            delegatorcontractaddress: config['delegatorcontractaddress'] || '',
+            privatekey: config['privatekey'] || '',
+            nowitnesssubmissions: config['nowitnesssubmissions'],
         };
     }
 
@@ -211,9 +211,9 @@ export class ConfigManager {
 
         const config = ini.parse(data);
         return {
-            rpcuser: config.rpcuser,
-            rpcpassword: config.rpcpassword,
-            rpcport: config.rpcport,
+            rpcuser: config['rpcuser'],
+            rpcpassword: config['rpcpassword'],
+            rpcport: config['rpcport'],
         };
     }
 }

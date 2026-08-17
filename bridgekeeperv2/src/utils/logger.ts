@@ -117,7 +117,7 @@ function parseLevel(value: string | undefined): LogLevel {
 }
 
 /** Level used by loggers created without an explicit one. */
-let currentLevel: LogLevel = parseLevel(process.env.LOG_LEVEL);
+let currentLevel: LogLevel = parseLevel(process.env['LOG_LEVEL']);
 
 /**
  * Set the level for every logger that did not pin its own.

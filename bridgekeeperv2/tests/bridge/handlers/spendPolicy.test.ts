@@ -53,8 +53,8 @@ describe('spend policy', () => {
             NOTARIZATION_PARAMS,
         )) as Record<string, unknown>;
 
-        expect(result.error).toBe(true);
-        expect(String(result.message)).toMatch(/nowitnesssubmissions/);
+        expect(result['error']).toBe(true);
+        expect(String(result['message'])).toMatch(/nowitnesssubmissions/);
         expect(deps.txSender.sendContractTransaction).not.toHaveBeenCalled();
     });
 
@@ -73,7 +73,7 @@ describe('spend policy', () => {
             const r = (await new SubmitNotarizationHandler(deps).handle(
                 NOTARIZATION_PARAMS,
             )) as Record<string, unknown>;
-            message = String(r.message ?? '');
+            message = String(r['message'] ?? '');
         } catch (err) {
             message = err instanceof Error ? err.message : String(err);
         }
@@ -135,7 +135,7 @@ describe('spend policy', () => {
             unknown
         >;
 
-        expect(String(result.message)).toMatch(/already pending/);
+        expect(String(result['message'])).toMatch(/already pending/);
         expect(deps.txSender.sendContractTransaction).not.toHaveBeenCalled();
     });
 

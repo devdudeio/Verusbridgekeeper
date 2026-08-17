@@ -81,9 +81,9 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         // caller-supplied array was a way to keep the provider busy long
         // after anyone was waiting for the answer.
         const proofroots = (
-            input.proofroots === undefined
+            input['proofroots'] === undefined
                 ? []
-                : asArray(input.proofroots, 'proofroots', MAX_PROOFROOTS)
+                : asArray(input['proofroots'], 'proofroots', MAX_PROOFROOTS)
         ) as IInputProofRoot[];
         const ticker = this.deps.config.ticker;
 
@@ -246,7 +246,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         }
 
         // Check stateroot and blockhash match
-        if (localRoot.stateroot !== pr.stateroot || localRoot.blockhash !== pr.blockhash) {
+        if (localRoot['stateroot'] !== pr.stateroot || localRoot['blockhash'] !== pr.blockhash) {
             return false;
         }
 
@@ -257,7 +257,7 @@ export class GetBestProofRootHandler implements IRpcHandler<unknown[], IGetBestP
         if (check1) {
             checkPassed = true;
         } else if (check3) {
-            checkPassed = uint64ToVerusFloat(gasToCheck) === (localRoot.gasprice as string);
+            checkPassed = uint64ToVerusFloat(gasToCheck) === (localRoot['gasprice'] as string);
         } else {
             // Everything between fork 1 and fork 3 is accepted without a gas
             // check — matching the production keeper (G1a-010).

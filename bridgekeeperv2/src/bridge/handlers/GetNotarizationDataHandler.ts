@@ -112,12 +112,12 @@ export class GetNotarizationDataHandler implements IRpcHandler<unknown[], unknow
             }
 
             if (forksArray.length === 0) {
-                notarizationResult.forks = [];
-                notarizationResult.lastconfirmed = -1;
-                notarizationResult.bestchain = -1;
+                notarizationResult['forks'] = [];
+                notarizationResult['lastconfirmed'] = -1;
+                notarizationResult['bestchain'] = -1;
             } else {
-                notarizationResult.forks = forksArray;
-                notarizationResult.lastconfirmed =
+                notarizationResult['forks'] = forksArray;
+                notarizationResult['lastconfirmed'] =
                     forksArray.length === 1 && forksArray[0]?.length === 1 ? -1 : 0;
                 // Deliberate divergence (G1a-023). When forks exist but none
                 // matches the last-confirmed notarization, the legacy leaves
@@ -126,8 +126,8 @@ export class GetNotarizationDataHandler implements IRpcHandler<unknown[], unknow
                 // empty-forks branch above (ethInteractor.js:1357), so -1 is
                 // the value the daemon reads for that case anyway — sending it
                 // consistently is one shape instead of two.
-                notarizationResult.bestchain = bestchain;
-                notarizationResult.notarizations = Object.entries(notarizations).map(
+                notarizationResult['bestchain'] = bestchain;
+                notarizationResult['notarizations'] = Object.entries(notarizations).map(
                     ([idx, entry]) => ({
                         index: parseInt(idx),
                         txid: removeHexPrefix(entry.txid),

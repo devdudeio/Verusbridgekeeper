@@ -33,7 +33,7 @@ function parseStart(argv: string[]): Record<string, unknown> {
 }
 
 /** The mapping src/cli.ts applies to build IBridgeConfig. */
-const noImportsOf = (opts: Record<string, unknown>): boolean => opts.imports === false;
+const noImportsOf = (opts: Record<string, unknown>): boolean => opts['imports'] === false;
 
 describe('--no-imports', () => {
     it('is off by default', () => {
@@ -48,7 +48,7 @@ describe('--no-imports', () => {
         // The original bug: `opts.noImports === true` is false in both cases
         // because commander never defines that property.
         for (const argv of [['start'], ['start', '--no-imports']]) {
-            expect(parseStart(argv).noImports).toBeUndefined();
+            expect(parseStart(argv)['noImports']).toBeUndefined();
         }
     });
 
@@ -65,16 +65,16 @@ describe('--no-imports', () => {
                 opts = o;
             });
         program.parse(['node', 'cli', 'start']);
-        expect(opts.imports).toBe(false); // the trap, documented
-        expect(parseStart(['start']).imports).toBe(true); // what we do instead
+        expect(opts['imports']).toBe(false); // the trap, documented
+        expect(parseStart(['start'])['imports']).toBe(true); // what we do instead
     });
 });
 
 describe('positive flags', () => {
     it('default to false and set to true when passed', () => {
-        expect(parseStart(['start']).debug).toBe(false);
-        expect(parseStart(['start', '--debug']).debug).toBe(true);
-        expect(parseStart(['start', '--check-hash']).checkHash).toBe(true);
-        expect(parseStart(['start', '--console-log']).consoleLog).toBe(true);
+        expect(parseStart(['start'])['debug']).toBe(false);
+        expect(parseStart(['start', '--debug'])['debug']).toBe(true);
+        expect(parseStart(['start', '--check-hash'])['checkHash']).toBe(true);
+        expect(parseStart(['start', '--console-log'])['consoleLog']).toBe(true);
     });
 });
