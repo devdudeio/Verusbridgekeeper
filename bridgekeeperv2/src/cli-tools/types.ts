@@ -4,6 +4,7 @@
 
 import { ethers } from 'ethers';
 import { Ticker } from '../types/common';
+import type { IDelegatorContract } from '../ethereum/delegator';
 
 /** Shared context passed to all CLI tools */
 export interface IToolContext {
@@ -57,12 +58,16 @@ export const NO_KEY_MESSAGE =
  */
 export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
     provider: ethers.WebSocketProvider;
-    delegator: ethers.Contract;
+    delegator: IDelegatorContract;
 }> {
     const abi = await import('../../abi/VerusDelegator.json');
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
     await provider.ready;
-    const delegator = new ethers.Contract(ctx.delegatorAddress, abi.default ?? abi, provider);
+    const delegator = new ethers.Contract(
+        ctx.delegatorAddress,
+        abi.default ?? abi,
+        provider,
+    ) as IDelegatorContract;
     return { provider, delegator };
 }
 
@@ -75,7 +80,7 @@ export async function createReadOnlyProvider(ctx: IToolContext): Promise<{
 export async function createToolProvider(ctx: IToolContext): Promise<{
     provider: ethers.WebSocketProvider;
     wallet: ethers.Wallet;
-    delegator: ethers.Contract;
+    delegator: IDelegatorContract;
 }> {
     if (!ctx.privateKey) {
         throw new Error(NO_KEY_MESSAGE);
@@ -84,6 +89,10 @@ export async function createToolProvider(ctx: IToolContext): Promise<{
     const provider = new ethers.WebSocketProvider(ctx.ethNodeUrl);
     await provider.ready;
     const wallet = new ethers.Wallet(ctx.privateKey, provider);
-    const delegator = new ethers.Contract(ctx.delegatorAddress, abi.default ?? abi, wallet);
+    const delegator = new ethers.Contract(
+        ctx.delegatorAddress,
+        abi.default ?? abi,
+        wallet,
+    ) as IDelegatorContract;
     return { provider, wallet, delegator };
 }

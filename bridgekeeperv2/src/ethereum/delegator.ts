@@ -26,7 +26,7 @@
  * would be the same mistake in a new place.
  */
 
-import type { BaseContractMethod, Contract } from 'ethers';
+import type { BaseContractMethod, Contract, ContractTransactionResponse } from 'ethers';
 
 /**
  * What lastImportInfo returns. ethers decodes a Solidity struct into an
@@ -50,6 +50,13 @@ export interface ILastImportInfo {
  * The method *name* is what was unchecked before, and that is now checked.
  */
 type Call<R = unknown> = BaseContractMethod<Array<unknown>, R, R>;
+
+/**
+ * A state-changing call. Invoking it broadcasts and resolves to a
+ * transaction response; `.staticCall` still resolves to the decoded return,
+ * which is how the send paths dry-run before broadcasting.
+ */
+type Write = BaseContractMethod<Array<unknown>, unknown, ContractTransactionResponse>;
 
 /**
  * The delegator, with the methods this keeper calls.
@@ -94,19 +101,21 @@ export interface IDelegatorContract extends Contract {
 
     // --- Writes ------------------------------------------------------------
     /** Submit a notarization. The write this bridge exists for. */
-    setLatestData: Call<unknown>;
+    setLatestData: Write;
     /** Submit imports from Verus to Ethereum. */
-    submitImports: Call<unknown>;
+    submitImports: Write;
     /** Claim accumulated notary fees. */
-    claimfees: Call<unknown>;
+    claimfees: Write;
+    /** Burn accumulated DAI fees. */
+    burnFees: Write;
     /** Revoke a notary identity with its main address. */
-    revokeWithMainAddress: Call<unknown>;
+    revokeWithMainAddress: Write;
     /** Revoke a notary identity with a multisig packet. */
-    revokeWithMultiSig: Call<unknown>;
+    revokeWithMultiSig: Write;
     /** Recover a notary identity with its recovery address. */
-    recoverWithRecoveryAddress: Call<unknown>;
+    recoverWithRecoveryAddress: Write;
     /** Recover a notary identity with a multisig packet. */
-    recoverWithMultiSig: Call<unknown>;
+    recoverWithMultiSig: Write;
     /** Vote for / submit a contract upgrade. */
-    upgradeContracts: Call<unknown>;
+    upgradeContracts: Write;
 }

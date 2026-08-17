@@ -11,6 +11,7 @@ import { ethers } from 'ethers';
 import { randomBytes } from 'crypto';
 import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider, NO_KEY_MESSAGE } from '../types';
 import { ContractType } from '../../config/constants';
+import type { IDelegatorContract } from '../../ethereum/delegator';
 
 const TYPE_CONTRACT = 1;
 const MAX_GAS = 6_000_000;
@@ -86,7 +87,7 @@ export class UpgradeTool implements ICliTool {
 
     /** Compute the keccak256 hash of a proposed contract upgrade */
     private async getContractHash(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -137,7 +138,13 @@ export class UpgradeTool implements ICliTool {
 
         let contractsHex = Buffer.alloc(0);
         for (let i = 0; i < NUM_SUB_CONTRACTS; i++) {
-            contractsHex = Buffer.concat([contractsHex, Buffer.from(contracts[i].slice(2), 'hex')]);
+            const address = contracts[i];
+            if (address === undefined) {
+                throw new Error(
+                    `Expected ${NUM_SUB_CONTRACTS} sub-contracts, got ${contracts.length}`,
+                );
+            }
+            contractsHex = Buffer.concat([contractsHex, Buffer.from(address.slice(2), 'hex')]);
         }
 
         const serialized = Buffer.concat([contractsHex, outBuffer, salt]);
@@ -152,7 +159,7 @@ export class UpgradeTool implements ICliTool {
 
     /** Submit a contract upgrade transaction */
     private async upgradeContracts(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -247,12 +254,18 @@ export class UpgradeTool implements ICliTool {
         console.log(`TX hash: ${tx.hash}`);
 
         const receipt = await tx.wait(1, 120_000);
+        // wait() resolves null when the transaction is replaced or dropped
+        // before it confirms. Printing "Confirmed in block undefined" would
+        // report success for something that never landed.
+        if (!receipt) {
+            throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+        }
         console.log(`Confirmed in block ${receipt.blockNumber}`);
     }
 
     /** Count rolling upgrade votes from the contract */
     private async countVotes(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
         console.log('Reading votes...');

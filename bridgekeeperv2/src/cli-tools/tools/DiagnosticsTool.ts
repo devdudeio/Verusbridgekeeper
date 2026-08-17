@@ -12,6 +12,8 @@ import { ethers } from 'ethers';
 import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider } from '../types';
 import { ContractType } from '../../config/constants';
 import { uint64ToVerusFloat } from '../../serialization/primitives';
+import type { IDelegatorContract } from '../../ethereum/delegator';
+import { POT_ABI, IPotContract } from '../potContract';
 
 /* ----- VDXF keys ----- */
 const VDXF_SYSTEM_DAI_HOLDINGS =
@@ -25,12 +27,6 @@ const EMPTY_LOCATION =
 
 /** MakerDAO DSR Pot (mainnet) */
 const DSR_POT_ADDRESS = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7';
-const POT_ABI = [
-    'function chi() view returns (uint256)',
-    'function rho() view returns (uint256)',
-    'function pie(address) view returns (uint256)',
-];
-
 const RAY = 10n ** 27n;
 const NUM_SUB_CONTRACTS = 11;
 
@@ -128,7 +124,7 @@ export class DiagnosticsTool implements ICliTool {
 
     /** Show notary fee pool balance */
     private async showFeePool(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
         const [fees1, fees2] = await Promise.all([
@@ -144,19 +140,23 @@ export class DiagnosticsTool implements ICliTool {
 
     /** Full DAI DSR health check (mirrors getcontractdai.js) */
     private async showDaiHealth(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         provider: ethers.WebSocketProvider,
         delegatorAddress: string,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
-        const potContract = new ethers.Contract(DSR_POT_ADDRESS, POT_ABI, provider);
+        const potContract = new ethers.Contract(
+            DSR_POT_ADDRESS,
+            POT_ABI,
+            provider,
+        ) as unknown as IPotContract;
 
         const [daiHoldings, dsrSupply, chi, rho, actualPie] = await Promise.all([
             delegator.claimableFees(VDXF_SYSTEM_DAI_HOLDINGS) as Promise<bigint>,
             delegator.claimableFees(VDXFID_DAI_DSR_SUPPLY) as Promise<bigint>,
-            potContract.chi() as Promise<bigint>,
-            potContract.rho() as Promise<bigint>,
-            potContract.pie(delegatorAddress) as Promise<bigint>,
+            potContract.chi(),
+            potContract.rho(),
+            potContract.pie(delegatorAddress),
         ]);
 
         const recordedDaiInDsr = rmul(chi, dsrSupply);
@@ -197,7 +197,7 @@ export class DiagnosticsTool implements ICliTool {
 
     /** List all sub-contract addresses */
     private async listContracts(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
         console.log(chalk.bold('\nSub-Contracts:'));

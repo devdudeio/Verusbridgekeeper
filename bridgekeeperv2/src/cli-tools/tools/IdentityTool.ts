@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ICliTool, IToolContext, ToolCategory, createToolProvider, NO_KEY_MESSAGE } from '../types';
 import { addHexPrefix, removeHexPrefix } from '../../utils/hex';
+import type { IDelegatorContract } from '../../ethereum/delegator';
 
 const TYPE_REVOKE = 2;
 const TYPE_RECOVER = 3;
@@ -101,7 +102,7 @@ export class IdentityTool implements ICliTool {
 
     /** Revoke a notary using the main address — calls revokeWithMainAddress("0xff") */
     private async revokeWithMain(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         wallet: ethers.Wallet,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
@@ -127,12 +128,18 @@ export class IdentityTool implements ICliTool {
         console.log(`TX hash: ${tx.hash}`);
 
         const receipt = await tx.wait(1, 120_000);
+        // wait() resolves null when the transaction is replaced or dropped
+        // before it confirms. Printing "Confirmed in block undefined" would
+        // report success for something that never landed.
+        if (!receipt) {
+            throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+        }
         console.log(`Confirmed in block ${receipt.blockNumber}`);
     }
 
     /** Recover a notary using the recovery address — requires Verus daemon for signing */
     private async recoverWithRecovery(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         ctx: IToolContext,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
@@ -221,6 +228,12 @@ export class IdentityTool implements ICliTool {
         console.log(`TX hash: ${tx.hash}`);
 
         const receipt = await tx.wait(1, 120_000);
+        // wait() resolves null when the transaction is replaced or dropped
+        // before it confirms. Printing "Confirmed in block undefined" would
+        // report success for something that never landed.
+        if (!receipt) {
+            throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+        }
         console.log(`Confirmed in block ${receipt.blockNumber}`);
     }
 
@@ -353,7 +366,7 @@ export class IdentityTool implements ICliTool {
 
     /** Submit a multisig revoke from a JSON file */
     private async submitMultisigRevoke(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -388,12 +401,18 @@ export class IdentityTool implements ICliTool {
         console.log(`TX hash: ${tx.hash}`);
 
         const receipt = await tx.wait(1, 120_000);
+        // wait() resolves null when the transaction is replaced or dropped
+        // before it confirms. Printing "Confirmed in block undefined" would
+        // report success for something that never landed.
+        if (!receipt) {
+            throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+        }
         console.log(`Confirmed in block ${receipt.blockNumber}`);
     }
 
     /** Submit a multisig recover from a JSON file */
     private async submitMultisigRecover(
-        delegator: ethers.Contract,
+        delegator: IDelegatorContract,
         inquirer: typeof import('inquirer').default,
         chalk: typeof import('chalk').default,
     ): Promise<void> {
@@ -428,6 +447,12 @@ export class IdentityTool implements ICliTool {
         console.log(`TX hash: ${tx.hash}`);
 
         const receipt = await tx.wait(1, 120_000);
+        // wait() resolves null when the transaction is replaced or dropped
+        // before it confirms. Printing "Confirmed in block undefined" would
+        // report success for something that never landed.
+        if (!receipt) {
+            throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+        }
         console.log(`Confirmed in block ${receipt.blockNumber}`);
     }
 

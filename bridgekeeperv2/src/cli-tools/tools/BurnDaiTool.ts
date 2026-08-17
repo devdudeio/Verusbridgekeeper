@@ -11,6 +11,7 @@
 
 import { ethers } from 'ethers';
 import { ICliTool, IToolContext, ToolCategory, createReadOnlyProvider, createToolProvider, NO_KEY_MESSAGE } from '../types';
+import { POT_ABI, IPotContract } from '../potContract';
 
 /** VDXF keys for DAI holdings tracking */
 const VDXF_SYSTEM_DAI_HOLDINGS =
@@ -24,10 +25,6 @@ const VDXFID_TIMESTAMP =
 const DSR_POT_CONTRACT = '0x197e90f9fad81970ba7976f33cbd77088e5d7cf7';
 
 /** Minimal ABI for the MakerDAO Pot (chi only) */
-const POT_ABI = [
-    'function chi() view returns (uint256)',
-];
-
 /** CoinGecko ETH price endpoint */
 const COINGECKO_ETH_URL = 'https://api.coingecko.com/api/v3/coins/ethereum';
 
@@ -62,7 +59,7 @@ export class BurnDaiTool implements ICliTool {
             const [daiHoldings, dsrSupply, chi] = await Promise.all([
                 delegator.claimableFees(VDXF_SYSTEM_DAI_HOLDINGS) as Promise<bigint>,
                 delegator.claimableFees(VDXFID_DAI_DSR_SUPPLY) as Promise<bigint>,
-                new ethers.Contract(DSR_POT_CONTRACT, POT_ABI, provider).chi() as Promise<bigint>,
+                (new ethers.Contract(DSR_POT_CONTRACT, POT_ABI, provider) as unknown as IPotContract).chi(),
             ]);
 
             // 2. Compute fees: (dsrSupply * chi / RAY) - daiHoldings
@@ -109,7 +106,7 @@ export class BurnDaiTool implements ICliTool {
             const [daiHoldings2, dsrSupply2, chi2] = await Promise.all([
                 txDelegator.claimableFees(VDXF_SYSTEM_DAI_HOLDINGS) as Promise<bigint>,
                 txDelegator.claimableFees(VDXFID_DAI_DSR_SUPPLY) as Promise<bigint>,
-                new ethers.Contract(DSR_POT_CONTRACT, POT_ABI, txProvider).chi() as Promise<bigint>,
+                (new ethers.Contract(DSR_POT_CONTRACT, POT_ABI, txProvider) as unknown as IPotContract).chi(),
             ]);
 
             const totalFees2 = (dsrSupply2 * chi2) / RAY - daiHoldings2;
@@ -180,6 +177,12 @@ export class BurnDaiTool implements ICliTool {
             console.log(`TX hash: ${tx.hash}`);
 
             const receipt = await tx.wait(1, 120_000);
+            // wait() resolves null when the transaction is replaced or dropped
+            // before it confirms. Printing "Confirmed in block undefined" would
+            // report success for something that never landed.
+            if (!receipt) {
+                throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+            }
             console.log(`Confirmed in block ${receipt.blockNumber}`);
         } finally {
             await txProvider.destroy();

@@ -99,6 +99,12 @@ export class ClaimFeesTool implements ICliTool {
             console.log(`TX hash: ${tx.hash}`);
 
             const receipt = await tx.wait(1, 120_000);
+            // wait() resolves null when the transaction is replaced or dropped
+            // before it confirms. Printing "Confirmed in block undefined" would
+            // report success for something that never landed.
+            if (!receipt) {
+                throw new Error(`Transaction ${tx.hash} was dropped or replaced before confirming`);
+            }
             console.log(`Confirmed in block ${receipt.blockNumber}`);
         } finally {
             await provider.destroy();
