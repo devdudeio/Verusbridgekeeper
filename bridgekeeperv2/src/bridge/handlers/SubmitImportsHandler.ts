@@ -127,7 +127,13 @@ function conditionTransfer(transfer: IImportTransfer): IImportTransfer {
         delete t.currencyvalues;
     }
 
-    // Convert address fields
+    // Convert address fields.
+    //
+    // These test for presence, not for `typeof x === 'string'` as they did
+    // before the fields had types. A non-string address — null, a number —
+    // used to pass through untouched and reach the ABI encoder; it now throws
+    // out of addressToHex or off .startsWith below, which handle() turns into
+    // an RPC error. Both reject the transfer; this one says which field.
     if (t.feecurrencyid !== undefined) t.feecurrencyid = addressToHex(t.feecurrencyid);
     if (t.destcurrencyid !== undefined) t.destcurrencyid = addressToHex(t.destcurrencyid);
     if (t.destsystemid !== undefined) t.destsystemid = addressToHex(t.destsystemid);
@@ -157,6 +163,8 @@ function conditionTransfer(transfer: IImportTransfer): IImportTransfer {
                 }
             }
         }
+        // Omitted rather than written as undefined when neither is set —
+        // the same shape change as destinationaddress above.
         const destinationtype = dest.type ?? dest.destinationtype;
         if (destinationtype !== undefined) {
             dest.destinationtype = destinationtype;
