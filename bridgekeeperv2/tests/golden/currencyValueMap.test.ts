@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { serializeCurrencyValueMapArray } from '../../src/bridge/handlers/GetExportsHandler';
+import { serializeCurrencyValueMapArray } from '../../src/serialization/CrossChainExportCodec';
 
 import vectors from './fixtures/currency-value-map-array.json';
 
